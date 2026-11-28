@@ -63,7 +63,7 @@ DROP POLICY IF EXISTS dalzon_repair_teachers_select ON public.teachers;
 CREATE POLICY dalzon_repair_teachers_select
 ON public.teachers FOR SELECT TO authenticated
 USING (
-  school_id IS NULL OR school_id::text = (
+  school_id::text = (
     SELECT p.school_id::text FROM public.profiles p
     WHERE p.id = auth.uid() LIMIT 1
   )
@@ -117,7 +117,7 @@ DROP POLICY IF EXISTS dalzon_repair_subjects_select ON public.subjects;
 CREATE POLICY dalzon_repair_subjects_select
 ON public.subjects FOR SELECT TO authenticated
 USING (
-  school_id IS NULL OR school_id::text = (
+  school_id::text = (
     SELECT p.school_id::text FROM public.profiles p
     WHERE p.id = auth.uid() LIMIT 1
   )
