@@ -2,15 +2,16 @@
 
 Les fichiers de l'application sont dans le dépôt GitHub. Les éléments Supabase ci-dessous doivent aussi être activés : un commit GitHub ne déploie pas automatiquement une migration SQL ni une Edge Function.
 
-## 1. Appliquer la migration SQL
+## 1. Réparer et synchroniser la base Supabase
 
 1. Ouvrir le projet Supabase de DALZON SHULE.
 2. Aller dans **SQL Editor** puis **New query**.
-3. Ouvrir le fichier `supabase/migrations/20261105_dalzon_roles_and_rls.sql` dans GitHub.
-4. Copier tout son contenu dans SQL Editor et exécuter.
-5. Si Supabase affiche une erreur, arrêter et corriger cette erreur avant de continuer. Ne pas désactiver RLS.
+3. Ouvrir `supabase/migrations/20261128_repair_missing_school_tables.sql` dans GitHub.
+4. Copier tout son contenu dans SQL Editor et exécuter une seule fois. Cette migration ajoute les champs `email`, `phone` et `address` utilisés par le formulaire des élèves, et crée `teachers` et `subjects` si ces tables sont absentes. Elle ne supprime aucune donnée.
+5. Si `20261105_dalzon_roles_and_rls.sql` n'a jamais été exécutée, l'exécuter ensuite. Si elle a déjà été exécutée, ne pas la relancer.
+6. Si Supabase affiche une erreur, arrêter et transmettre le message exact avant toute autre modification. Ne pas désactiver RLS.
 
-Cette migration ajoute les liaisons entre les comptes et les fiches élèves/parents/enseignants, puis installe les règles d'accès par rôle. Elle suppose que les tables déjà utilisées par l'application existent et possèdent les champs `profiles.id/role/school_id`, `students.id/school_id/class_id`, `teachers.id/school_id`, `classes.id`, ainsi que `grades.student_id`, `attendance.student_id` et `payments.student_id`.
+La migration de réparation crée les structures manquantes utilisées par `app.js`. La migration de novembre ajoute ensuite les liaisons des comptes et les règles de sécurité avancées par rôle.
 
 ## 2. Déployer la création sécurisée des comptes
 
