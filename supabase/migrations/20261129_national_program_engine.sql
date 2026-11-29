@@ -66,7 +66,7 @@ RETURNS integer
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $body$
 DECLARE
   class_row record;
   refreshed integer := 0;
@@ -87,7 +87,7 @@ BEGIN
 
   RETURN refreshed;
 END;
-$;
+$body$;
 
 GRANT EXECUTE ON FUNCTION public.dalzon_refresh_school_programs() TO authenticated;
 
@@ -97,7 +97,7 @@ RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $body$
 DECLARE
   class_row record;
   program_row record;
@@ -167,19 +167,19 @@ BEGIN
     subject_uuid := NULL;
   END LOOP;
 END;
-$;
+$body$;
 
 CREATE OR REPLACE FUNCTION public.dalzon_sync_class_program_subjects()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $body$
 BEGIN
   PERFORM public.dalzon_apply_program_to_class(NEW.id);
   RETURN NEW;
 END;
-$;
+$body$;
 
 DROP TRIGGER IF EXISTS dalzon_sync_class_program_subjects_trigger ON public.classes;
 CREATE TRIGGER dalzon_sync_class_program_subjects_trigger
@@ -189,7 +189,7 @@ FOR EACH ROW
 EXECUTE FUNCTION public.dalzon_sync_class_program_subjects();
 
 -- Rattrape aussi les classes déjà créées après le chargement du référentiel.
-DO $
+DO $body$
 DECLARE c record;
 BEGIN
   FOR c IN SELECT id FROM public.classes
