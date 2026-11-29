@@ -31,10 +31,11 @@ CREATE TABLE IF NOT EXISTS public.national_program_subjects (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS national_program_subjects_unique_idx
+DROP INDEX IF EXISTS public.national_program_subjects_unique_idx;
+CREATE UNIQUE INDEX national_program_subjects_unique_idx
 ON public.national_program_subjects (
   education_level, grade_level, section, option_name,
-  lower(subject_name), curriculum_version
+  subject_name, curriculum_version
 );
 
 CREATE INDEX IF NOT EXISTS national_program_subjects_lookup_idx
@@ -54,10 +55,42 @@ DROP POLICY IF EXISTS dalzon_national_program_manage ON public.national_program_
 CREATE POLICY dalzon_national_program_manage
 ON public.national_program_subjects
 FOR ALL TO authenticated
-USING (public.dalzon_my_role() IN ('admin','direction'))
-WITH CHECK (public.dalzon_my_role() IN ('admin','direction'));
+USING (public.dalzon_my_role() IN ('admin','direction','secretariat'))
+WITH CHECK (public.dalzon_my_role() IN ('admin','direction','secretariat'));
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.national_program_subjects TO authenticated;
+
+-- Après import d'un nouveau lot de matières, synchroniser les classes existantes.
+CREATE OR REPLACE FUNCTION public.dalzon_refresh_school_programs()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $
+DECLARE
+  class_row record;
+  refreshed integer := 0;
+BEGIN
+  IF public.dalzon_my_role() NOT IN ('admin','direction','secretariat') THEN
+    RAISE EXCEPTION 'Accès non autorisé au référentiel scolaire';
+  END IF;
+
+  FOR class_row IN
+    SELECT id FROM public.classes
+    WHERE school_id::text = public.dalzon_my_school_id()
+      AND education_level IS NOT NULL
+      AND grade_level IS NOT NULL
+  LOOP
+    PERFORM public.dalzon_apply_program_to_class(class_row.id);
+    refreshed := refreshed + 1;
+  END LOOP;
+
+  RETURN refreshed;
+END;
+$;
+
+GRANT EXECUTE ON FUNCTION public.dalzon_refresh_school_programs() TO authenticated;
+
 
 CREATE OR REPLACE FUNCTION public.dalzon_apply_program_to_class(p_class_id uuid)
 RETURNS void
@@ -98,10 +131,22 @@ BEGIN
     LIMIT 1;
 
     IF subject_uuid IS NULL THEN
-      INSERT INTO public.subjects (school_id, name, description)
-      VALUES (class_school, program_row.subject_name,
-        'Programme national RDC — ' || class_label || ' — ' || program_row.curriculum_version)
-      RETURNING id INTO subject_uuid;
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'subjects' AND column_name = 'name'
+      ) THEN
+        EXECUTE
+          'INSERT INTO public.subjects (school_id, name, description) VALUES ($1,$2,$3) RETURNING id'
+          INTO subject_uuid
+          USING class_school, program_row.subject_name,
+            'Programme national RDC — ' || class_label || ' — ' || program_row.curriculum_version;
+      ELSE
+        EXECUTE
+          'INSERT INTO public.subjects (school_id, title, description) VALUES ($1,$2,$3) RETURNING id'
+          INTO subject_uuid
+          USING class_school, program_row.subject_name,
+            'Programme national RDC — ' || class_label || ' — ' || program_row.curriculum_version;
+      END IF;
     END IF;
 
     IF NOT EXISTS (
