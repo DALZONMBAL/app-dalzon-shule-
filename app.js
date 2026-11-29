@@ -1751,8 +1751,13 @@ function getVisibleGrades() {
   if (isAdmin() || isDirection() || isSecretariat() || isGestion()) return grades;
   if (isTeacher()) {
     const assignment = getTeacherAssignments();
+    const visibleStudentIds = new Set(
+      getVisibleStudents()
+        .filter(student => assignment.classIds.has(String(student.class_id || "")))
+        .map(student => String(student.id))
+    );
     return grades.filter(grade =>
-      assignment.classIds.has(String(grade.class_id || "")) &&
+      visibleStudentIds.has(String(grade.student_id || "")) &&
       assignment.subjectIds.has(String(grade.subject_id || ""))
     );
   }
@@ -1855,7 +1860,7 @@ function renderGrades() {
             </tbody>
           </table>
         </div>
-      ` : emptyState("fa-solid fa-graduation-cap","Aucune note disponible","Les résultats enregistrés apparaîtront ici.")}`
+      ` : emptyState("fa-solid fa-graduation-cap","Aucune note disponible","Les résultats enregistrés apparaîtront ici.")}
     </div>
   `);
 
@@ -1909,10 +1914,13 @@ async function saveGrade(form) {
     }
   }
 
+  const sample = state.grades[0] || {};
+  const scoreColumn = Object.prototype.hasOwnProperty.call(sample, "note") &&
+    !Object.prototype.hasOwnProperty.call(sample, "score") ? "note" : "score";
   const payload = {
     student_id: studentId,
     subject_id: subjectId,
-    score,
+    [scoreColumn]: score,
     coefficient,
     date,
     period_number: periodNumber,
