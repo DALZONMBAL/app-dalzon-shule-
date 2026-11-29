@@ -7,7 +7,8 @@ ALTER TABLE public.classes
   ADD COLUMN IF NOT EXISTS grade_level text,
   ADD COLUMN IF NOT EXISTS section text,
   ADD COLUMN IF NOT EXISTS option_name text,
-  ADD COLUMN IF NOT EXISTS curriculum_version text DEFAULT 'RDC-2026';
+  ADD COLUMN IF NOT EXISTS curriculum_version text DEFAULT 'RDC-2026-2027';
+ALTER TABLE public.classes ALTER COLUMN curriculum_version SET DEFAULT 'RDC-2026-2027';
 
 CREATE TABLE IF NOT EXISTS public.national_program_subjects (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -59,6 +60,46 @@ USING (public.dalzon_my_role() IN ('admin','direction','secretariat'))
 WITH CHECK (public.dalzon_my_role() IN ('admin','direction','secretariat'));
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.national_program_subjects TO authenticated;
+
+-- Catalogue de départ basé sur les programmes disciplinaires effectivement publiés
+-- par le MINEDU-NC sur son portail officiel. L'année 2026-2027 est l'année scolaire
+-- d'utilisation, pas une nouvelle édition ministérielle des PDF.
+INSERT INTO public.national_program_subjects
+(education_level, grade_level, section, option_name, subject_name, domain_name,
+ subdomain_name, display_order, curriculum_version, source_title, source_url)
+VALUES
+-- 7e année de l'Éducation de Base (1ère secondaire)
+('secondaire_general','7EB','','','Mathématiques','Domaine d’apprentissage des sciences','Mathématiques',1,'RDC-2026-2027','Programme éducatif officiel — Mathématiques 7e année EB','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/PE7-MATH.pdf'),
+('secondaire_general','7EB','','','Sciences de la Vie et de la Terre','Domaine d’apprentissage des sciences','SVT',2,'RDC-2026-2027','Programme éducatif officiel — SVT 7e année EB','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/PE7-SVT.pdf'),
+('secondaire_general','7EB','','','Sciences physiques, technologie et TIC','Domaine d’apprentissage des sciences','SPTTIC',3,'RDC-2026-2027','Programme éducatif officiel — SPTTIC 7e année EB','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/PE7-SPTTIC.pdf'),
+-- 8e année de l'Éducation de Base (2e secondaire)
+('secondaire_general','8EB','','','Mathématiques','Domaine d’apprentissage des sciences','Mathématiques',1,'RDC-2026-2027','Programme éducatif officiel — Mathématiques 8e année EB','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/PE8-MATH-16062019_DIPROMAD_MEPSP.pdf'),
+('secondaire_general','8EB','','','Sciences de la Vie et de la Terre','Domaine d’apprentissage des sciences','SVT',2,'RDC-2026-2027','Programme éducatif officiel — SVT 8e année EB','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/PE8-SVT-16062019_DIPROMAD_MEPSP.pdf'),
+('secondaire_general','8EB','','','Sciences physiques, technologie et TIC','Domaine d’apprentissage des sciences','SPTTIC',3,'RDC-2026-2027','Programme éducatif officiel — SPTTIC 8e année EB','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/PE8-SPTTIC-16062019_DIPROMAD_MEPSP.pdf'),
+-- Humanités scientifiques : 1H correspond à la 3e secondaire, 2H à la 4e, etc.
+('humanites_generales','1H','scientifique','','Mathématiques','Domaine d’apprentissage des sciences','Mathématiques',1,'RDC-2026-2027','Programme éducatif officiel — Mathématiques 1ère année des Humanités Scientifiques','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/MEPST_Programmes-Educatifs_3e-Sec_1-HS_MATH.pdf'),
+('humanites_generales','1H','scientifique','','Sciences de la Vie et de la Terre','Domaine d’apprentissage des sciences','SVT',2,'RDC-2026-2027','Programme éducatif officiel — SVT 1ère année des Humanités Scientifiques','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/MEPST_Programmes-Educatifs_3e-Sec_1-HS_SVT.pdf'),
+('humanites_generales','1H','scientifique','','Sciences physiques, technologie et TIC','Domaine d’apprentissage des sciences','SPTTIC',3,'RDC-2026-2027','Programme éducatif officiel — SPTTIC 1ère année des Humanités Scientifiques','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/MEPST_Programmes-Educatifs_3e-Sec_1-HS_SPTIC.pdf'),
+('humanites_generales','2H','scientifique','','Mathématiques','Domaine d’apprentissage des sciences','Mathématiques',1,'RDC-2026-2027','Programme éducatif officiel — Mathématiques 2e année des Humanités Scientifiques','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/MEPST_Programmes-Educatifs_4e-Sec_2-HS_MATH.pdf'),
+('humanites_generales','2H','scientifique','','Sciences de la Vie et de la Terre','Domaine d’apprentissage des sciences','SVT',2,'RDC-2026-2027','Programme éducatif officiel — SVT 2e année des Humanités Scientifiques','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/MEPST_Programmes-Educatifs_4e-Sec_2-HS_SVT.pdf'),
+('humanites_generales','2H','scientifique','','Sciences physiques, technologie et TIC','Domaine d’apprentissage des sciences','SPTTIC',3,'RDC-2026-2027','Programme éducatif officiel — SPTTIC 2e année des Humanités Scientifiques','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/MEPST_Programmes-Educatifs_4e-Sec_2-HS_SPTIC.pdf'),
+('humanites_generales','3H','scientifique','','Mathématiques','Domaine d’apprentissage des sciences','Mathématiques',1,'RDC-2026-2027','Programme éducatif officiel — Mathématiques 3e année des Humanités Scientifiques','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/MEPST_Programmes-Educatifs_5e-Sec_3-HS_MATH.pdf'),
+('humanites_generales','3H','scientifique','','Sciences de la Vie et de la Terre','Domaine d’apprentissage des sciences','SVT',2,'RDC-2026-2027','Programme éducatif officiel — SVT 3e année des Humanités Scientifiques','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/MEPST_Programmes-Educatifs_5e-Sec_3-HS_SVT.pdf'),
+('humanites_generales','3H','scientifique','','Sciences physiques, technologie et TIC','Domaine d’apprentissage des sciences','SPTTIC',3,'RDC-2026-2027','Programme éducatif officiel — SPTTIC 3e année des Humanités Scientifiques','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/MEPST_Programmes-Educatifs_5e-Sec_3-HS_SPTIC.pdf'),
+('humanites_generales','4H','scientifique','','Mathématiques','Domaine d’apprentissage des sciences','Mathématiques',1,'RDC-2026-2027','Programme éducatif officiel — Mathématiques 4e année des Humanités Scientifiques','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/MEPST_Programmes-Educatifs_6e-Sec_4-HS_MATH.pdf'),
+('humanites_generales','4H','scientifique','','Sciences de la Vie et de la Terre','Domaine d’apprentissage des sciences','SVT',2,'RDC-2026-2027','Programme éducatif officiel — SVT 4e année des Humanités Scientifiques','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/MEPST_Programmes-Educatifs_6e-Sec_4-HS_SVT.pdf'),
+('humanites_generales','4H','scientifique','','Sciences physiques, technologie et TIC','Domaine d’apprentissage des sciences','SPTTIC',3,'RDC-2026-2027','Programme éducatif officiel — SPTTIC 4e année des Humanités Scientifiques','https://edu-nc.gouv.cd/wp-content/uploads/2022/09/MEPST_Programmes-Educatifs_6e-Sec_4-HS_SPTIC.pdf')
+ON CONFLICT (education_level, grade_level, section, option_name, subject_name, curriculum_version)
+DO UPDATE SET
+ domain_name = EXCLUDED.domain_name,
+ subdomain_name = EXCLUDED.subdomain_name,
+ display_order = EXCLUDED.display_order,
+ source_title = EXCLUDED.source_title,
+ source_url = EXCLUDED.source_url,
+ active = true,
+ updated_at = now();
+
+
 
 -- Attribution explicite des matières aux enseignants, par classe.
 CREATE TABLE IF NOT EXISTS public.teacher_class_subjects (
