@@ -197,7 +197,7 @@ BEGIN
   LOOP
     PERFORM public.dalzon_apply_program_to_class(c.id);
   END LOOP;
-END $;
+END $body$;
 
 -- Les enseignants peuvent saisir et corriger directement les notes de leurs cours.
 -- L'administration de l'établissement peut saisir et corriger toutes les notes.
