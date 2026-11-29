@@ -3035,9 +3035,25 @@ function renderSubjects() {
     )}
 
     ${canManage ? `
+      <div class="card" style="margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
+          <div>
+            <h3 style="font-family:'Space Grotesk',sans-serif">Référentiel national des programmes</h3>
+            <p style="color:var(--muted);font-size:12px;margin-top:5px">${state.national_program_subjects.length} matière(s) de référence chargée(s). Importez le programme officiel une seule fois : les classes correspondantes recevront ensuite leurs matières automatiquement.</p>
+          </div>
+          <span class="badge badge-success">Catalogue central</span>
+        </div>
+        <details style="margin-top:14px">
+          <summary style="cursor:pointer;font-weight:600">Importer / mettre à jour le catalogue (CSV)</summary>
+          <p style="color:var(--muted);font-size:12px;line-height:1.6;margin:10px 0">Une ligne par matière, séparée par des points-virgules. Ordre des colonnes : cycle;année;section;option;matière;domaine;sous-domaine;ordre;max travaux S1;max examen S1;max travaux S2;max examen S2;version;URL source. Les données doivent être recopiées des documents officiels du ministère.</p>
+          <textarea class="app-textarea" id="national-program-csv" rows="7" placeholder="humanites_generales;1H;scientifique;math-physique;Mathématiques;DOMAINE DES SCIENCES;Mathématiques;1;30;60;30;60;RDC-2026;https://edu-nc.gouv.cd/programmes-nationaux"></textarea>
+          <p id="national-program-import-status" role="status" style="font-size:12px;margin-top:9px"></p>
+          <button class="btn btn-primary" id="national-program-import" type="button" style="margin-top:10px"><i class="fa-solid fa-cloud-arrow-up"></i> Importer et synchroniser les classes</button>
+        </details>
+      </div>
       <div style="display:flex;justify-content:flex-end;margin:0 0 16px">
         <button class="btn btn-primary" id="add-subject-btn" type="button">
-          <i class="fa-solid fa-plus"></i> Ajouter une matière
+          <i class="fa-solid fa-plus"></i> Ajouter une matière locale
         </button>
       </div>
     ` : ""}
@@ -3082,6 +3098,9 @@ function renderSubjects() {
   const addButton = getElement("add-subject-btn");
   if (addButton) addButton.addEventListener("click", () => renderSubjectForm());
 
+  const importButton = getElement("national-program-import");
+  if (importButton) importButton.addEventListener("click", importNationalProgramCsv);
+
   document.querySelectorAll("[data-edit-subject]").forEach(button => {
     button.addEventListener("click", () => {
       const subject = state.subjects.find(item => String(item.id) === button.dataset.editSubject);
@@ -3092,6 +3111,65 @@ function renderSubjects() {
   document.querySelectorAll("[data-delete-subject]").forEach(button => {
     button.addEventListener("click", () => deleteSubject(button.dataset.deleteSubject));
   });
+}
+
+async function importNationalProgramCsv() {
+  if (!canManageSubjects()) return;
+  const textarea = getElement("national-program-csv");
+  const status = getElement("national-program-import-status");
+  const lines = String(textarea?.value || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (!lines.length) {
+    if (status) status.textContent = "Collez d'abord les lignes du programme officiel.";
+    return;
+  }
+
+  const rows = [];
+  for (const line of lines) {
+    if (/^cycle\s*;/i.test(line) || /^education_level\s*;/i.test(line)) continue;
+    const cols = line.split(";").map(value => value.trim().replace(/^"|"$/g, ""));
+    if (cols.length < 5 || !cols[0] || !cols[1] || !cols[4]) continue;
+    rows.push({
+      education_level: cols[0],
+      grade_level: cols[1],
+      section: cols[2] || "",
+      option_name: cols[3] || "",
+      subject_name: cols[4],
+      domain_name: cols[5] || "BRANCHES",
+      subdomain_name: cols[6] || "",
+      display_order: Number(cols[7] || rows.length + 1),
+      max_work_s1: Number(cols[8] || 30),
+      max_exam_s1: Number(cols[9] || 60),
+      max_work_s2: Number(cols[10] || 30),
+      max_exam_s2: Number(cols[11] || 60),
+      curriculum_version: cols[12] || "RDC-2026",
+      source_title: "MINEDU-NC — Programmes nationaux",
+      source_url: cols[13] || "https://edu-nc.gouv.cd/programmes-nationaux",
+      active: true
+    });
+  }
+
+  if (!rows.length) {
+    if (status) status.textContent = "Aucune ligne exploitable. Vérifiez les 14 colonnes séparées par des points-virgules.";
+    return;
+  }
+
+  if (status) status.textContent = "Import de " + rows.length + " matière(s) en cours…";
+  try {
+    const { error } = await getSupabase()
+      .from("national_program_subjects")
+      .upsert(rows, { onConflict: "education_level,grade_level,section,option_name,subject_name,curriculum_version" });
+    if (error) throw error;
+
+    const refresh = await getSupabase().rpc("dalzon_refresh_school_programs");
+    if (refresh.error) throw refresh.error;
+
+    await loadData();
+    renderSubjects();
+    window.alert("Catalogue importé. " + rows.length + " matière(s) traitée(s) et " + (refresh.data || 0) + " classe(s) synchronisée(s).");
+  } catch (error) {
+    console.error("Import du programme national impossible :", error);
+    if (status) status.textContent = error.message || "Erreur pendant l'import. Vérifiez la migration SQL et les autorisations.";
+  }
 }
 
 function renderSubjectForm(existingSubject = null) {
