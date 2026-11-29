@@ -1918,13 +1918,14 @@ function renderBulletins() {
       const exam=p=>gs.filter(g=>Number(g.period_number)===p&&String(g.evaluation_type||"").toLowerCase()==="exam").map(score).filter(x=>x!==null);
       const p1=average(journal(1)),p2=average(journal(2)),p3=average(journal(3)),p4=average(journal(4)),e1=average(exam(2)||[]),e2=average(exam(4)||[]);
       const mw1=Number(sub.max_work_s1??30),me1=Number(sub.max_exam_s1??60),mw2=Number(sub.max_work_s2??30),me2=Number(sub.max_exam_s2??60);
-      const w1=p1===null&&p2===null?null:((p1||0)+(p2||0))*mw1/2,w2=p3===null&&p4===null?null:((p3||0)+(p4||0))*mw2/2;
+      const q1=p1===null?null:p1*mw1,q2=p2===null?null:p2*mw1,q3=p3===null?null:p3*mw2,q4=p4===null?null:p4*mw2;
+      const w1=q1===null&&q2===null?null:(q1||0)+(q2||0),w2=q3===null&&q4===null?null:(q3||0)+(q4||0);
       const ex1=e1===null?null:e1*me1,ex2=e2===null?null:e2*me2;
       const t1=w1===null&&ex1===null?null:(w1||0)+(ex1||0),t2=w2===null&&ex2===null?null:(w2||0)+(ex2||0),tg=t1===null&&t2===null?null:(t1||0)+(t2||0);
       const domain=sub.domain_name||"BRANCHES",subdomain=sub.subdomain_name||"";
       if(!domains.has(domain))domains.set(domain,new Map());if(!domains.get(domain).has(subdomain))domains.get(domain).set(subdomain,[]);
-      domains.get(domain).get(subdomain).push({name,mw1,me1,mw2,me2,w1,w2,t1,t2,tg});
-      maxS1+=mw1+me1;maxS2+=mw2+me2;maxAll+=mw1+me1+mw2+me2;if(t1!==null)totalS1+=t1;if(t2!==null)totalS2+=t2;if(tg!==null)totalAll+=tg;
+      domains.get(domain).get(subdomain).push({name,mw1,me1,mw2,me2,q1,q2,q3,q4,w1,w2,t1,t2,tg});
+      maxS1+=2*mw1+me1;maxS2+=2*mw2+me2;maxAll+=2*mw1+me1+2*mw2+me2;if(t1!==null)totalS1+=t1;if(t2!==null)totalS2+=t2;if(tg!==null)totalAll+=tg;
     });
     let rows="";
     domains.forEach((subs,domain)=>{
@@ -1932,9 +1933,9 @@ function renderBulletins() {
       subs.forEach((list,subdomain)=>{
         if(subdomain)rows+='<tr><th class="subdomain" colspan="14">'+escapeHTML(subdomain)+'</th></tr>';
         let m1=0,e1=0,mt1=0,m2=0,e2=0,mt2=0,mg=0,t1=0,t2=0,tg=0;
-        list.forEach(r=>{m1+=r.mw1;e1+=r.me1;mt1+=r.mw1+r.me1;m2+=r.mw2;e2+=r.me2;mt2+=r.mw2+r.me2;mg+=r.mw1+r.me1+r.mw2+r.me2;if(r.t1!==null)t1+=r.t1;if(r.t2!==null)t2+=r.t2;if(r.tg!==null)tg+=r.tg;
+        list.forEach(r=>{m1+=2*r.mw1;e1+=r.me1;mt1+=2*r.mw1+r.me1;m2+=2*r.mw2;e2+=r.me2;mt2+=2*r.mw2+r.me2;mg+=2*r.mw1+r.me1+2*r.mw2+r.me2;if(r.t1!==null)t1+=r.t1;if(r.t2!==null)t2+=r.t2;if(r.tg!==null)tg+=r.tg;
           const v=x=>x===null?"":fmt(x);
-          rows+='<tr><td class="branch-name">'+escapeHTML(r.name)+'</td><td class="max">'+fmt(r.mw1)+'</td><td>'+v(r.w1)+'</td><td></td><td class="max">'+fmt(r.me1)+'</td><td class="max">'+v(r.t1)+'</td><td class="max">'+fmt(r.mw2)+'</td><td>'+v(r.w2)+'</td><td></td><td class="max">'+fmt(r.me2)+'</td><td class="max">'+v(r.t2)+'</td><td class="max">'+v(r.tg)+'</td><td></td><td></td></tr>';
+          rows+='<tr><td class="branch-name">'+escapeHTML(r.name)+'</td><td class="max">'+fmt(r.mw1)+'</td><td>'+v(r.q1)+'</td><td>'+v(r.q2)+'</td><td class="max">'+fmt(r.me1)+'</td><td class="max">'+v(r.t1)+'</td><td class="max">'+fmt(r.mw2)+'</td><td>'+v(r.q3)+'</td><td>'+v(r.q4)+'</td><td class="max">'+fmt(r.me2)+'</td><td class="max">'+v(r.t2)+'</td><td class="max">'+v(r.tg)+'</td><td></td><td></td></tr>';
         });
         rows+='<tr class="subtotal"><th>Sous - Total</th><td>'+fmt(m1)+'</td><td>'+fmt(t1)+'</td><td></td><td>'+fmt(e1)+'</td><td>'+fmt(t1)+'</td><td>'+fmt(m2)+'</td><td>'+fmt(t2)+'</td><td></td><td>'+fmt(e2)+'</td><td>'+fmt(t2)+'</td><td>'+fmt(mg)+'</td><td></td><td></td></tr>';
       });
