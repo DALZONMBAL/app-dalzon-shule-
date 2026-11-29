@@ -49,8 +49,20 @@ CREATE TABLE IF NOT EXISTS public.bulletin_school_settings (
   ministry_title text NOT NULL DEFAULT 'REPUBLIQUE DEMOCRATIQUE DU CONGO',
   ministry_line_1 text NOT NULL DEFAULT 'MINISTERE DE L’EDUCATION NATIONALE',
   ministry_line_2 text NOT NULL DEFAULT 'ET NOUVELLE CITOYENNETE',
+  province_educationnelle text,
+  city text,
+  commune text,
+  school_code text,
+  seal_url text,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.bulletin_school_settings
+  ADD COLUMN IF NOT EXISTS province_educationnelle text,
+  ADD COLUMN IF NOT EXISTS city text,
+  ADD COLUMN IF NOT EXISTS commune text,
+  ADD COLUMN IF NOT EXISTS school_code text,
+  ADD COLUMN IF NOT EXISTS seal_url text;
 
 ALTER TABLE public.bulletin_class_subjects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bulletin_school_settings ENABLE ROW LEVEL SECURITY;
