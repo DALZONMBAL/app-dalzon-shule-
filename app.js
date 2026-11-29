@@ -1978,7 +1978,7 @@ function renderBulletins() {
       '<tr class="summary-row"><th>SIGNATURE</th><td colspan="11"></td><td colspan="2"></td></tr>' +
       '</tbody></table>' +
       '<div class="official-bottom"><p>- PASSE (1)<br>- DOUBLE (1)<br>LE....../......./20......</p><p>Chef d’Etablissement<br>Sceau de l’Ecole</p></div>' +
-      '<div class="official-foot"><p>(1) Biffer la mention inutile.</p><p>Note importante : Le bulletin est sans valeur s'il est raturé ou surchargé</p><p>Signature de l’élève <span>Sceau de l’Ecole</span> Chef d’Etablissement</p><small>IGEP/S/012</small></div>' +
+      '<div class="official-foot"><p>- L’élève ne pourra passer dans la classe supérieure s’il n’a subi avec succès un examen de repêchage en ............................................................ (1)</p><p>- L’élève passe dans la classe supérieure (1)</p><p>- L’élève double la classe (1)</p><p>Fait à ................................................, le ....../......./20......</p><p>(1) Biffer la mention inutile.</p><p>Note importante : Le bulletin est sans valeur s’il est raturé ou surchargé</p><p>Signature de l’élève <span>Sceau de l’Ecole</span> Chef d’Etablissement</p><small>IGEP/S/012</small></div>' +
     '</section>';
   };
 
