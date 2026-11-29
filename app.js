@@ -2878,7 +2878,7 @@ function renderClassForm(existingClass = null) {
           </div>
           <div>
             <label class="form-label">Cycle d'enseignement</label>
-            <select class="app-input" name="education_level">
+            <select class="app-input" name="education_level" required>
               <option value="">Choisir le cycle</option>
               <option value="prescolaire" ${existingClass?.education_level === "prescolaire" ? "selected" : ""}>Préscolaire</option>
               <option value="primaire" ${existingClass?.education_level === "primaire" ? "selected" : ""}>Primaire</option>
@@ -2890,7 +2890,7 @@ function renderClassForm(existingClass = null) {
           </div>
           <div>
             <label class="form-label">Année / niveau de classe</label>
-            <input class="app-input" name="grade_level" maxlength="60"
+            <input class="app-input" name="grade_level" maxlength="60" required
               value="${escapeHTML(existingClass?.grade_level || "")}"
               placeholder="Ex. 1H, 2H, 3H, 4H, 7EB, 6P">
           </div>
