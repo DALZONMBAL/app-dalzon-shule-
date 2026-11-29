@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS public.bulletin_school_settings (
   commune text,
   school_code text,
   seal_url text,
+  ministry_emblem_url text,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
