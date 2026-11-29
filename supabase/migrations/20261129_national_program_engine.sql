@@ -246,6 +246,33 @@ BEGIN
   END LOOP;
 END $body$;
 
+-- Lecture des résultats : administration complète, enseignant limité à ses attributions.
+DROP POLICY IF EXISTS dalzon_grades_academic_select ON public.grades;
+CREATE POLICY dalzon_grades_academic_select
+ON public.grades
+FOR SELECT TO authenticated
+USING (
+  school_id::text = public.dalzon_my_school_id()
+  AND (
+    public.dalzon_my_role() IN ('admin','direction','secretariat')
+    OR (
+      public.dalzon_my_role() = 'teacher'
+      AND EXISTS (
+        SELECT 1
+        FROM public.students st
+        JOIN public.teacher_class_subjects tcs
+          ON tcs.class_id = st.class_id
+         AND tcs.subject_id = grades.subject_id
+         AND tcs.school_id = grades.school_id
+        JOIN public.teachers te
+          ON te.id = tcs.teacher_id
+        WHERE st.id = grades.student_id
+          AND te.user_id = auth.uid()
+      )
+    )
+  )
+);
+
 -- Les enseignants peuvent saisir et corriger directement les notes des matières qui leur sont attribuées.
 -- L'administration de l'établissement peut saisir et corriger toutes les notes.
 DROP POLICY IF EXISTS dalzon_grades_academic_insert ON public.grades;
