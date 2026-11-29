@@ -1864,168 +1864,192 @@ async function saveGrade(form) {
 function renderBulletins() {
   const students = getVisibleStudents();
   const isPersonal = isStudent() || isParent();
-  const canChooseStudent = !isPersonal;
   const studentOptions = students.map(student =>
     '<option value="' + escapeHTML(student.id) + '">' + escapeHTML(getStudentLabel(student)) + '</option>'
   ).join("");
 
+  // Maxima reproduits depuis le modèle de bulletin transmis.
+  // Colonnes par branche : max S1, max examen S1, total S1,
+  // max S2, max examen S2, total S2, total général.
   const domains = [
-    {
-      title: "DOMAINE DES SCIENCES",
-      groups: [
-        { title: "Sous-domaine des mathématiques", rows: [
-          ["Algèbre, Stat. & Analy.", 30, 60, 120, 30, 60, 120, 240],
-          ["Géométrie", 20, 40, 80, 20, 40, 80, 160],
-          ["Trigo. & Statistiques", 10, 20, 40, 10, 20, 40, 80],
-          ["Dessin scientifique", 10, 20, 40, 10, 20, 40, 80]
-        ]},
-        { title: "Sous-domaine des Sciences de la Vie et de la Terre", rows: [
-          ["Biologie générale", 20, 40, 80, 20, 40, 80, 160],
-          ["Systématique et jardin.", 20, 40, 80, 20, 40, 80, 160],
-          ["Géologie / Ecologie", 20, 40, 80, 20, 40, 80, 160]
-        ]},
-        { title: "Sous-domaine des Sciences Physiques, Technologie et TIC", rows: [
-          ["Chimie", 30, 60, 120, 30, 60, 120, 240],
-          ["Physique", 30, 60, 120, 30, 60, 120, 240],
-          ["Tech. d'Info et Com (TIC)", 10, 20, 40, 10, 20, 40, 80]
-        ]}
-      ]
-    },
-    {
-      title: "DOMAINE DES LANGUES",
-      groups: [{ title: "", rows: [
-        ["Français", 50, 100, 200, 50, 100, 200, 400],
-        ["Anglais", 30, 60, 120, 40, 80, 160, 320]
-      ]}]
-    },
-    {
-      title: "DOMAINE DE L'UNIVERS SOCIAL ET ENVIRONNEMENT",
-      groups: [{ title: "", rows: [
-        ["Ed. civ. & morale", 10, 20, 40, 10, 20, 40, 80],
-        ["Géographie", 20, 40, 80, 20, 40, 80, 160],
-        ["Histoire", 20, 40, 80, 20, 40, 80, 160],
-        ["Education à la vie (1)", 10, 20, 40, 10, 20, 40, 80],
-        ["Philosophie", 20, 40, 80, 20, 40, 80, 160],
-        ["Religion (1)", 10, 20, 40, 10, 20, 40, 80]
-      ]}]
-    },
-    {
-      title: "DOMAINE DU DEVELOPPEMENT PERSONNEL",
-      groups: [{ title: "", rows: [
-        ["Educat. phys. & sport.", 10, 20, 40, 10, 20, 40, 80]
-      ]}]
-    }
+    { title:"DOMAINE DES SCIENCES", groups:[
+      { title:"Sous-domaine des mathématiques", rows:[
+        ["Algèbre, Stat. & Analy.",30,60,120,30,60,120,240],
+        ["Géométrie",20,40,80,20,40,80,160],
+        ["Trigo. & Statistiques",10,20,40,10,20,40,80],
+        ["Dessin scientifique",10,20,40,10,20,40,80]
+      ]},
+      { title:"Sous-domaine des Sciences de la Vie et de la Terre", rows:[
+        ["Biologie générale",20,40,80,20,40,80,160],
+        ["Systématique et jardin.",20,40,80,20,40,80,160],
+        ["Géologie / Ecologie",20,40,80,20,40,80,160]
+      ]},
+      { title:"Sous-domaine des Sciences Physiques, Technologie et TIC", rows:[
+        ["Chimie",30,60,120,30,60,120,240],
+        ["Physique",30,60,120,30,60,120,240],
+        ["Tech. d'Info et Com (TIC)",10,20,40,10,20,40,80]
+      ]}
+    ]},
+    { title:"DOMAINE DES LANGUES", groups:[{ title:"", rows:[
+      ["Français",50,100,200,50,100,200,400],
+      ["Anglais",30,60,120,40,80,160,320]
+    ]}]},
+    { title:"DOMAINE DE L'UNIVERS SOCIAL ET ENVIRONNEMENT", groups:[{ title:"", rows:[
+      ["Ed. civ. & morale",10,20,40,10,20,40,80],
+      ["Géographie",20,40,80,20,40,80,160],
+      ["Histoire",20,40,80,20,40,80,160],
+      ["Education à la vie (1)",10,20,40,10,20,40,80],
+      ["Philosophie",20,40,80,20,40,80,160],
+      ["Religion (1)",10,20,40,10,20,40,80]
+    ]}]},
+    { title:"DOMAINE DU DEVELOPPEMENT PERSONNEL", groups:[{ title:"", rows:[
+      ["Educat. phys. & sport.",10,20,40,10,20,40,80]
+    ]}]}
   ];
 
   const schoolFor = student => state.schools.find(item =>
     String(item.id) === String(student.school_id || getCurrentSchoolId())
   ) || state.schools[0] || {};
+  const classFor = student => state.classes.find(item => String(item.id) === String(student.class_id)) || {};
+  const n = value => Number.isFinite(Number(value)) ? Number(value) : 0;
+  const fmt = value => Number(value).toLocaleString("fr-FR",{maximumFractionDigits:2});
+  const blank = '<td class="mark-cell"></td>';
+  const cell = value => '<td class="maximum-cell">' + value + '</td>';
 
-  const blank = '<td class="score-cell"></td>';
-  const maxCell = value => '<td class="max-cell">' + value + '</td>';
-  const makeSubjectRow = row => '<tr><td class="subject-cell">' + escapeHTML(row[0]) + '</td>' +
-    maxCell(row[1]) + blank + blank + maxCell(row[2]) + maxCell(row[3]) +
-    maxCell(row[4]) + blank + blank + maxCell(row[5]) + maxCell(row[6]) +
-    maxCell(row[7]) + '<td class="score-cell"></td><td class="score-cell"></td></tr>';
+  const getSubjectGrades = (student, subjectName) => {
+    const wanted = subjectName.toLocaleLowerCase("fr");
+    return getVisibleGrades().filter(grade => {
+      if (String(grade.student_id) !== String(student.id)) return false;
+      const label = String(grade.subject_name || getSubjectLabel(grade.subject_id) || "").toLocaleLowerCase("fr");
+      return label === wanted || label.includes(wanted) || wanted.includes(label);
+    });
+  };
+  const gradePeriod = grade => {
+    const raw = String(grade.period || grade.term || grade.trimester || grade.periode || grade.type || grade.assessment_type || "").toLocaleLowerCase("fr");
+    const match = raw.match(/[1-4]/);
+    return match ? Number(match[0]) : 0;
+  };
+  const gradeIsExam = grade => /exam|examen|composition|compo/i.test(String(grade.type || grade.assessment_type || grade.category || grade.kind || ""));
+  const scoreOf = grade => {
+    const value = Number(String(grade.score ?? grade.note ?? "").replace(",","."));
+    return Number.isFinite(value) ? value : null;
+  };
+  const scoresFor = (student, subjectName) => {
+    const grades = getSubjectGrades(student,subjectName);
+    const periods = [1,2,3,4].map(period => grades.filter(g => gradePeriod(g) === period && !gradeIsExam(g)).reduce((sum,g) => sum + (scoreOf(g) ?? 0),0));
+    const exams = [1,2].map(semester => grades.filter(g => gradeIsExam(g) && (gradePeriod(g) === semester || gradePeriod(g) === 0)).reduce((sum,g) => sum + (scoreOf(g) ?? 0),0));
+    return {periods,exams,hasAny:grades.length>0};
+  };
+  const sum = (arr,index) => arr.reduce((total,row) => total + row[index],0);
 
   const makeBulletin = student => {
     const school = schoolFor(student);
-    const classInfo = state.classes.find(item => String(item.id) === String(student.class_id)) || {};
-    const studentName = getStudentLabel(student);
+    const klass = classFor(student);
     const schoolName = school.name || school.school_name || "";
     const province = school.province_educationnelle || school.educational_province || "";
     const city = school.city || school.ville || "";
     const commune = school.commune || school.territory || "";
     const schoolCode = school.code || school.school_code || "";
-    const className = student.class_name || classInfo.name || classInfo.class_name || "";
+    const className = student.class_name || klass.name || klass.class_name || "";
     const birth = student.birth_date || student.date_of_birth || "";
     const sex = student.sex || student.gender || "";
     const matricule = student.matricule || student.registration_number || "";
+    const permanent = student.permanent_number || student.perm_number || "";
 
+    let grandS1 = 0, grandS2 = 0, grandGeneral = 0;
+    let maxS1 = 0, maxExamS1 = 0, maxTotalS1 = 0, maxS2 = 0, maxExamS2 = 0, maxTotalS2 = 0, maxGrand = 0;
     const domainRows = domains.map(domain => {
       let html = '<tr><th class="domain-row" colspan="14">' + escapeHTML(domain.title) + '</th></tr>';
       domain.groups.forEach(group => {
         if (group.title) html += '<tr><th class="subdomain-row" colspan="14">' + escapeHTML(group.title) + '</th></tr>';
-        group.rows.forEach(row => { html += makeSubjectRow(row); });
+        const groupRows = [];
+        group.rows.forEach(row => {
+          const marks = scoresFor(student,row[0]);
+          const p1 = marks.periods[0], p2 = marks.periods[1], p3 = marks.periods[2], p4 = marks.periods[3];
+          const e1 = marks.exams[0], e2 = marks.exams[1];
+          const s1 = p1+p2+e1, s2 = p3+p4+e2;
+          const general = s1+s2;
+          groupRows.push(row);
+          grandS1 += s1; grandS2 += s2; grandGeneral += general;
+          maxS1 += row[1]; maxExamS1 += row[2]; maxTotalS1 += row[3];
+          maxS2 += row[4]; maxExamS2 += row[5]; maxTotalS2 += row[6]; maxGrand += row[7];
+          const display = (value,enabled) => enabled && value !== 0 ? fmt(value) : "";
+          html += '<tr><td class="subject-cell">' + escapeHTML(row[0]) + '</td>' +
+            cell(row[1]) + '<td class="mark-cell">' + display(p1,marks.hasAny) + '</td>' +
+            '<td class="mark-cell">' + display(p2,marks.hasAny) + '</td>' + cell(row[2]) +
+            '<td class="maximum-cell">' + display(s1,marks.hasAny) + '</td>' +
+            cell(row[4]) + '<td class="mark-cell">' + display(p3,marks.hasAny) + '</td>' +
+            '<td class="mark-cell">' + display(p4,marks.hasAny) + '</td>' + cell(row[5]) +
+            '<td class="maximum-cell">' + display(s2,marks.hasAny) + '</td>' +
+            '<td class="maximum-cell">' + display(general,marks.hasAny) + '</td>' + blank + blank + '</tr>';
+        });
+        const totals = [1,2,3,4,5,6,7].map(index => sum(groupRows,index));
+        html += '<tr class="subtotal-row"><th>Sous - Total</th>' +
+          cell(totals[0]) + blank + blank + cell(totals[1]) + cell(totals[2]) +
+          cell(totals[3]) + blank + blank + cell(totals[4]) + cell(totals[5]) +
+          cell(totals[6]) + blank + blank + '</tr>';
       });
       return html;
     }).join("");
 
+    const pct = maxGrand ? grandGeneral/maxGrand*100 : 0;
+    const year = state.school_year || state.current_school_year || "2024 - 2025";
+    const svgFlag = '<svg class="rdc-flag" viewBox="0 0 160 105" role="img" aria-label="Drapeau de la République démocratique du Congo"><rect width="160" height="105" fill="#007fff"/><path d="M-12 91 L145 -8 L172 12 L15 111 Z" fill="#f7d618" stroke="#f7d618" stroke-width="2"/><path d="M-8 100 L151 0 L164 13 L5 113 Z" fill="#ce1021"/><path d="M25 7 L30 19 L43 19 L33 27 L37 40 L25 32 L13 40 L17 27 L7 19 L20 19 Z" fill="#f7d618"/></svg>';
+    const svgSeal = '<svg class="rdc-seal" viewBox="0 0 120 120" role="img" aria-label="Sceau institutionnel de la République démocratique du Congo"><circle cx="60" cy="60" r="56" fill="#fff" stroke="#263c78" stroke-width="3"/><circle cx="60" cy="60" r="48" fill="#f7f4e9" stroke="#d6a52c" stroke-width="2"/><path d="M60 22 L88 38 L82 79 L60 98 L38 79 L32 38 Z" fill="#174b9a" stroke="#d8b33d" stroke-width="2"/><path d="M60 33 L70 48 L60 63 L50 48 Z" fill="#f3c63c"/><path d="M40 72 Q60 61 80 72 L76 83 L44 83 Z" fill="#fff"/><path d="M47 87 Q60 94 73 87" fill="none" stroke="#d21f32" stroke-width="4"/><text x="60" y="13" text-anchor="middle" font-size="6" fill="#263c78" font-weight="bold">REPUBLIQUE DEMOCRATIQUE</text><text x="60" y="113" text-anchor="middle" font-size="7" fill="#263c78" font-weight="bold">DU CONGO</text></svg>';
+
     return '<section class="official-bulletin">' +
-      '<header class="official-head">' +
-        '<div class="flag-placeholder">★<br><span>RDC</span></div>' +
-        '<div class="official-heading"><strong>REPUBLIQUE DEMOCRATIQUE DU CONGO</strong><br>MINISTERE DE L' + "'" + 'EDUCATION NATIONALE<br>ET NOUVELLE CITOYENNETE</div>' +
-        '<div class="seal-placeholder">RDC</div>' +
-      '</header>' +
+      '<header class="official-head"><div class="flag-wrap">' + svgFlag + '</div>' +
+      '<div class="official-heading"><strong>REPUBLIQUE DEMOCRATIQUE DU CONGO</strong><br>MINISTERE DE L’EDUCATION NATIONALE<br>ET NOUVELLE CITOYENNETE</div>' +
+      '<div class="seal-wrap">' + svgSeal + '</div></header>' +
       '<div class="id-line"><b>N° ID.</b><span>' + escapeHTML(matricule) + '</span></div>' +
       '<div class="province-line"><b>PROVINCE EDUCATIONNELLE :</b> ' + escapeHTML(province) + '</div>' +
-      '<div class="identity-grid">' +
-        '<div><p><b>VILLE :</b> ' + escapeHTML(city) + '</p><p><b>COMMUNE /TER (1) :</b> ' + escapeHTML(commune) + '</p><p><b>ECOLE :</b> ' + escapeHTML(schoolName) + '</p><p><b>CODE :</b> ' + escapeHTML(schoolCode) + '</p></div>' +
-        '<div><p><b>ELEVE :</b> ' + escapeHTML(studentName) + ' <b>SEXE :</b> ' + escapeHTML(sex) + '</p><p><b>NE (E) A :</b> ' + escapeHTML(student.birth_place || student.place_of_birth || "") + ' <b>LE</b> ' + escapeHTML(birth ? formatDate(birth) : "") + '</p><p><b>CLASSE :</b> ' + escapeHTML(className) + '</p><p><b>N° PERM.</b> ' + escapeHTML(student.permanent_number || student.perm_number || "") + '</p></div>' +
-      '</div>' +
+      '<div class="identity-grid"><div><p><b>VILLE :</b> ' + escapeHTML(city) + '</p><p><b>COMMUNE /TER (1) :</b> ' + escapeHTML(commune) + '</p><p><b>ECOLE :</b> ' + escapeHTML(schoolName) + '</p><p><b>CODE :</b> ' + escapeHTML(schoolCode) + '</p></div>' +
+      '<div><p><b>ELEVE :</b> ' + escapeHTML(getStudentLabel(student)) + ' <b>SEXE :</b> ' + escapeHTML(sex) + '</p><p><b>NE (E) A :</b> ' + escapeHTML(student.birth_place || student.place_of_birth || "") + ' <b>LE</b> ' + escapeHTML(birth ? formatDate(birth) : "") + '</p><p><b>CLASSE :</b> ' + escapeHTML(className) + '</p><p><b>N° PERM.</b> ' + escapeHTML(permanent) + '</p></div></div>' +
       '<div class="bulletin-title">BULLETIN DE LA 4ème ANNEE DES HUMANITES SCIENTIFIQUES <span>ANNEE SCOLAIRE 2024 - 2025</span></div>' +
-      '<table class="official-table"><thead>' +
-        '<tr><th rowspan="3">BRANCHES</th><th colspan="5">PREMIER SEMESTRE</th><th colspan="5">SECOND SEMESTRE</th><th rowspan="3">TOTAL<br>GENERAL</th><th colspan="2" rowspan="2">EXAMEN DE<br>REPECHAGE</th></tr>' +
-        '<tr><th rowspan="2">MAX.</th><th colspan="2">TRAVAUX<br>JOURNAL.</th><th rowspan="2">MAX. EXAM.</th><th rowspan="2">TOTAL</th><th rowspan="2">MAX</th><th colspan="2">TRAVAUX<br>JOURNAL</th><th rowspan="2">MAX. EXAM.</th><th rowspan="2">TOTAL</th></tr>' +
-        '<tr><th>1ère P.</th><th>2e P.</th><th>3e P.</th><th>4e P.</th><th>%</th><th>Sign. Prof.</th></tr>' +
-      '</thead><tbody>' + domainRows +
-      '<tr class="summary-row"><th>MAXIMA GENERAUX</th><td colspan="11"></td><td colspan="2"></td></tr>' +
-      '<tr class="summary-row"><th>TOTAUX</th><td colspan="11"></td><td colspan="2"></td></tr>' +
-      '<tr class="summary-row"><th>POURCENTAGE</th><td colspan="11"></td><td colspan="2"></td></tr>' +
+      '<table class="official-table"><colgroup><col class="branch-col"><col span="13"></colgroup><thead>' +
+      '<tr><th rowspan="3">BRANCHES</th><th colspan="5">PREMIER SEMESTRE</th><th colspan="5">SECOND SEMESTRE</th><th rowspan="3">TOTAL<br>GENERAL</th><th colspan="2" rowspan="2">EXAMEN DE<br>REPECHAGE</th></tr>' +
+      '<tr><th rowspan="2">MAX.</th><th colspan="2">TRAVAUX<br>JOURNAL.</th><th rowspan="2">MAX. EXAM.</th><th rowspan="2">TOTAL</th><th rowspan="2">MAX</th><th colspan="2">TRAVAUX<br>JOURNAL</th><th rowspan="2">MAX. EXAM.</th><th rowspan="2">TOTAL</th></tr>' +
+      '<tr><th>1ère P.</th><th>2e P.</th><th>3e P.</th><th>4e P.</th><th>%</th><th>Sign. Prof.</th></tr></thead><tbody>' + domainRows +
+      '<tr class="summary-row"><th>MAXIMA GENERAUX</th>' + cell(maxS1) + blank + blank + cell(maxExamS1) + cell(maxTotalS1) + cell(maxS2) + blank + blank + cell(maxExamS2) + cell(maxTotalS2) + cell(maxGrand) + blank + blank + '</tr>' +
+      '<tr class="summary-row"><th>TOTAUX</th>' + cell(fmt(grandS1)) + blank + blank + blank + cell(fmt(grandS1)) + cell(fmt(grandS2)) + blank + blank + blank + cell(fmt(grandS2)) + cell(fmt(grandGeneral)) + blank + blank + '</tr>' +
+      '<tr class="summary-row"><th>POURCENTAGE</th><td colspan="5">' + (maxTotalS1 ? fmt(grandS1/maxTotalS1*100) + " %" : "") + '</td><td colspan="5">' + (maxTotalS2 ? fmt(grandS2/maxTotalS2*100) + " %" : "") + '</td><td>' + (maxGrand ? fmt(pct) + " %" : "") + '</td><td colspan="2"></td></tr>' +
       '<tr class="summary-row"><th>PLACE / NBRE D’ELEVES</th><td colspan="11"></td><td colspan="2"></td></tr>' +
       '<tr class="summary-row"><th>APPLICATION</th><td colspan="11"></td><td colspan="2"></td></tr>' +
       '<tr class="summary-row"><th>CONDUITE</th><td colspan="11"></td><td colspan="2"></td></tr>' +
       '<tr class="summary-row"><th>SIGNATURE</th><td colspan="11"></td><td colspan="2"></td></tr>' +
       '</tbody></table>' +
-      '<div class="official-bottom"><p>- PASSE (1)<br>- DOUBLE (1)<br>LE....../......./20......</p><p>Chef d’Etablissement<br>Sceau de l’Ecole</p></div>' +
-      '<div class="official-foot"><p>- L’élève ne pourra passer dans la classe supérieure s’il n’a subi avec succès un examen de repêchage en ............................................................ (1)</p><p>- L’élève passe dans la classe supérieure (1)</p><p>- L’élève double la classe (1)</p><p>Fait à ................................................, le ....../......./20......</p><p>(1) Biffer la mention inutile.</p><p>Note importante : Le bulletin est sans valeur s’il est raturé ou surchargé</p><p>Signature de l’élève <span>Sceau de l’Ecole</span> Chef d’Etablissement</p><small>IGEP/S/012</small></div>' +
-    '</section>';
+      '<div class="official-bottom"><div>- PASSE (1)<br>- DOUBLE (1)<br>LE....../......./20......</div><div>Chef d’Etablissement<br>Sceau de l’Ecole</div></div>' +
+      '<div class="official-foot"><p>- L’élève ne pourra passer dans la classe supérieure s’il n’a subi avec succès un examen de repêchage en ...........................................................................................................(1)</p><p>- L’élève passe dans la classe supérieure (1)</p><p>- L’élève double la classe (1)</p><p>Fait à ................................................, le ....../......./20......</p><p>(1) Biffer la mention inutile.</p><p>Note importante : Le bulletin est sans valeur s’il est raturé ou surchargé</p><div class="signature-line">Signature de l’élève <span>Sceau de l’Ecole</span> Chef d’Etablissement</div><small>IGE/P.S./012</small><p class="legal-note">Interdiction formelle de reproduire ce bulletin sous peine des sanctions prévues par la loi.</p></div>' +
+      '</section>';
   };
 
-  setContent(
-    pageHeader("Bulletins scolaires", "Génération du bulletin scolaire.") +
-    '<div class="card" style="margin-bottom:18px"><form id="bulletin-filter-form">' +
-      '<div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px">' +
-        '<div><label class="form-label" for="bulletin-student">Élève</label><select class="app-input" id="bulletin-student" name="student_id" ' + (canChooseStudent ? "required" : "disabled") + '>' +
-          (canChooseStudent ? '<option value="">Choisir un élève</option>' : '') + studentOptions +
-        '</select></div></div>' +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">' +
-        '<button class="btn btn-primary" type="submit"><i class="fa-solid fa-eye"></i> Afficher le bulletin</button>' +
-        '<button class="btn btn-secondary" type="button" id="print-bulletin" disabled><i class="fa-solid fa-file-pdf"></i> Imprimer / PDF</button>' +
-      '</div></form></div><div id="bulletin-preview"></div>'
-  );
+  const css = '@page{size:A4 portrait;margin:5mm}*{box-sizing:border-box}.official-bulletin{width:100%;max-width:210mm;margin:0 auto;background:#fff;color:#111;border:2px solid #222;padding:3px;font-family:"Times New Roman",serif;font-size:6.7px;line-height:1.08}.official-head{height:73px;border:1px solid #222;display:grid;grid-template-columns:31% 1fr 17%;align-items:center;text-align:center}.flag-wrap{padding:3px}.rdc-flag{width:100%;height:62px;display:block;border:1px solid #222}.official-heading{font-size:10px;line-height:1.5;font-weight:bold}.official-heading strong{font-size:14px;white-space:nowrap}.seal-wrap{padding:3px}.rdc-seal{width:64px;height:64px;max-width:100%;display:block;margin:auto}.id-line,.province-line{border:1px solid #222;padding:4px;min-height:17px}.id-line{display:flex;gap:8px}.identity-grid{display:grid;grid-template-columns:1fr 1.08fr;border:1px solid #222}.identity-grid>div{padding:3px 5px;border-right:1px solid #222}.identity-grid p{margin:6px 0;min-height:10px}.bulletin-title{border:1px solid #222;text-align:center;font-weight:bold;font-size:9px;padding:5px 2px;white-space:nowrap}.bulletin-title span{float:right;font-size:8px}.official-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:6px}.official-table col.branch-col{width:17%}.official-table th,.official-table td{border:1px solid #222;text-align:center;vertical-align:middle;padding:1px;height:12px;overflow:hidden}.official-table th:first-child,.official-table td:first-child{text-align:left}.official-table th{font-weight:bold}.official-table .domain-row{background:#9fc4eb;text-align:center;font-size:7px;height:15px}.official-table .subdomain-row{background:#d4e5f6;text-align:center;height:13px}.official-table .subject-cell{font-weight:normal;white-space:nowrap}.official-table .maximum-cell{font-weight:bold}.official-table .mark-cell{height:12px}.official-table .subtotal-row th,.official-table .summary-row th{font-weight:bold;text-align:left}.official-table .subtotal-row{background:#fff}.official-table .summary-row td{height:17px}.official-bottom{display:flex;justify-content:space-between;border:1px solid #222;padding:6px;font-size:7px;min-height:34px}.official-foot{border:1px solid #222;padding:5px;font-size:6.5px;min-height:78px}.official-foot p{margin:4px 0}.signature-line{display:flex;justify-content:space-between;margin-top:8px;font-weight:bold}.official-foot small{float:right}.legal-note{text-align:center;font-style:italic;font-size:6px}@media print{body{margin:0;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}.official-bulletin{max-width:none;width:100%;break-inside:avoid}}';
 
+  setContent(pageHeader("Bulletins scolaires","Reproduction du modèle de bulletin transmis.") +
+    '<div class="card" style="margin-bottom:18px"><form id="bulletin-filter-form"><div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px"><div><label class="form-label" for="bulletin-student">Élève</label><select class="app-input" id="bulletin-student" name="student_id" ' + (isPersonal ? "disabled" : "required") + '>' + (isPersonal ? "" : '<option value="">Choisir un élève</option>') + studentOptions + '</select></div></div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-primary" type="submit"><i class="fa-solid fa-eye"></i> Afficher le bulletin</button><button class="btn btn-secondary" type="button" id="print-bulletin" disabled><i class="fa-solid fa-file-pdf"></i> Imprimer / PDF</button></div></form></div><div id="bulletin-preview"></div>');
   const form = getElement("bulletin-filter-form");
   const printButton = getElement("print-bulletin");
   const preview = getElement("bulletin-preview");
   let currentStudent = null;
-
   const build = () => {
     const data = new FormData(form);
-    const studentId = String(data.get("student_id") || (isPersonal && students[0] ? students[0].id : "")).trim();
-    currentStudent = students.find(item => String(item.id) === studentId) || null;
+    const id = String(data.get("student_id") || (isPersonal && students[0] ? students[0].id : "")).trim();
+    currentStudent = students.find(item => String(item.id) === id) || null;
     if (!currentStudent) {
-      preview.innerHTML = emptyState("fa-solid fa-file-circle-exclamation", "Élève non sélectionné", "Sélectionnez un élève associé à votre compte.");
+      preview.innerHTML = emptyState("fa-solid fa-file-circle-exclamation","Élève non sélectionné","Sélectionnez un élève associé à votre compte.");
       printButton.disabled = true;
       return;
     }
-    preview.innerHTML = makeBulletin(currentStudent);
+    preview.innerHTML = '<style>' + css + '</style>' + makeBulletin(currentStudent);
     printButton.disabled = false;
   };
-
-  if (form) form.addEventListener("submit", event => { event.preventDefault(); build(); });
-  if (isPersonal && students.length === 1) build();
-  if (printButton) printButton.addEventListener("click", () => {
+  if (form) form.addEventListener("submit",event=>{event.preventDefault();build();});
+  if (isPersonal && students.length) build();
+  if (printButton) printButton.addEventListener("click",()=>{
     if (!currentStudent) return;
-    const popup = window.open("", "_blank");
-    if (!popup) {
-      window.alert("Autorisez les fenêtres contextuelles pour imprimer le bulletin.");
-      return;
-    }
-    const bulletin = makeBulletin(currentStudent);
-    popup.document.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Bulletin scolaire</title><style>' +
-      '@page{size:A4 portrait;margin:7mm}*{box-sizing:border-box}body{font-family:"Times New Roman",serif;color:#111;margin:0}.official-bulletin{width:100%;border:2px solid #222;padding:3px;font-size:7px}.official-head{height:76px;border:1px solid #222;display:grid;grid-template-columns:95px 1fr 85px;align-items:center;text-align:center}.flag-placeholder{height:65px;margin:4px;background:#087dbb;color:#ffe000;font-size:20px;font-weight:bold;padding-top:8px}.flag-placeholder span{font-size:10px;color:white}.official-heading{font-size:11px;line-height:1.5}.official-heading strong{font-size:15px}.seal-placeholder{border:3px double #234b88;border-radius:50%;width:62px;height:62px;margin:auto;display:grid;place-items:center;color:#234b88;font-weight:bold}.id-line,.province-line{border:1px solid #222;padding:4px;min-height:20px}.identity-grid{display:grid;grid-template-columns:1fr 1.08fr;border:1px solid #222}.identity-grid>div{padding:5px;border-right:1px solid #222}.identity-grid p{margin:6px 0;min-height:12px}.bulletin-title{border:1px solid #222;text-align:center;font-weight:bold;font-size:10px;padding:6px}.bulletin-title span{float:right}.official-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:6.4px}.official-table th,.official-table td{border:1px solid #222;text-align:center;padding:2px 1px;height:13px}.official-table th:first-child,.official-table td:first-child{width:17%;text-align:left}.official-table th{font-weight:bold}.official-table .domain-row{background:#b8d5f1;text-align:center;font-size:7px;height:15px}.official-table .subdomain-row{background:#d8e8f7;text-align:center;height:14px}.official-table .subject-cell{font-weight:normal}.official-table .max-cell{font-weight:bold}.official-table .score-cell{height:13px}.official-table .summary-row th{font-weight:bold;text-align:left}.official-bottom{display:flex;justify-content:space-between;border:1px solid #222;padding:6px;font-size:7px}.official-foot{border:1px solid #222;padding:6px;font-size:7px;min-height:65px}.official-foot p{margin:5px 0}.official-foot span{margin:0 16%}.official-foot small{float:right}@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}' +
-      '</style></head><body>' + bulletin + '<script>window.onload=()=>window.print()<\/script></body></html>');
+    const popup = window.open("","_blank");
+    if (!popup) { window.alert("Autorisez les fenêtres contextuelles pour imprimer le bulletin."); return; }
+    popup.document.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Bulletin scolaire</title><style>body{font-family:"Times New Roman",serif;margin:0;padding:0}' + css + '</style></head><body>' + makeBulletin(currentStudent) + '<script>window.onload=()=>window.print()<\/script></body></html>');
     popup.document.close();
   });
 }
