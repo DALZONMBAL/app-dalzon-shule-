@@ -26,7 +26,8 @@ const state = {
   bulletin_class_subjects: [],
   bulletin_school_settings: [],
   bulletin_student_assessments: [],
-  national_program_subjects: []
+  national_program_subjects: [],
+  teacher_class_subjects: []
 };
 
 let currentUser = null;
@@ -408,7 +409,8 @@ async function loadData() {
     "bulletin_class_subjects",
     "bulletin_school_settings",
     "bulletin_student_assessments",
-    "national_program_subjects"
+    "national_program_subjects",
+    "teacher_class_subjects"
   ];
 
   const results =
@@ -1735,8 +1737,8 @@ function getTeacherAssignments() {
       .some(value => value && String(value) === userId)
   );
   const teacherId = String(teacher?.id || currentUser?.teacherId || "");
-  const courses = filterBySchool(state.courses).filter(course =>
-    teacherId && String(course.teacher_id || "") === teacherId
+  const courses = filterBySchool(state.teacher_class_subjects).filter(item =>
+    teacherId && String(item.teacher_id || "") === teacherId
   );
   return {
     teacherId,
@@ -2208,71 +2210,148 @@ function renderUsers() {
    ========================================================= */
 
 function renderCourses() {
-  const courses =
-    filterBySchool(
-      state.courses
-    );
+  const canManage = isAdmin() || isDirection() || isSecretariat();
+  const assignments = filterBySchool(state.teacher_class_subjects);
+  const classes = filterBySchool(state.classes);
+  const subjects = filterBySchool(state.subjects);
+  const teachers = filterBySchool(state.teachers);
+  const visibleAssignments = isTeacher()
+    ? assignments.filter(item => String(item.teacher_id) === String(getTeacherAssignments().teacherId))
+    : assignments;
+
+  const classOptions = classes.map(cls =>
+    `<option value="${escapeHTML(cls.id)}">${escapeHTML(cls.name || cls.class_name || "Classe")}</option>`
+  ).join("");
+  const subjectOptions = subjects.map(subject =>
+    `<option value="${escapeHTML(subject.id)}">${escapeHTML(subject.name || subject.title || "Matière")}</option>`
+  ).join("");
+  const teacherOptions = teachers.map(teacher => {
+    const label = [teacher.first_name, teacher.last_name].filter(Boolean).join(" ") || teacher.email || "Enseignant";
+    return `<option value="${escapeHTML(teacher.id)}">${escapeHTML(label)}</option>`;
+  }).join("");
 
   setContent(`
-    ${pageHeader(
-      "Cours",
-      "Cours et contenus pédagogiques."
-    )}
+    ${pageHeader("Cours et attributions","Organisation des matières et affectation des enseignants.")}
 
-    <div class="cards-grid">
-
-      ${
-        courses.length
-          ? courses
-              .map(course => `
-                <div class="card">
-
-                  <div class="stat-icon">
-                    <i class="fa-solid fa-book-open"></i>
-                  </div>
-
-                  <h3 style="
-                    font-family:'Space Grotesk',sans-serif;
-                    font-size:17px;
-                    margin-bottom:7px;
-                  ">
-                    ${escapeHTML(
-                      course.title ||
-                      course.name ||
-                      "Cours"
-                    )}
-                  </h3>
-
-                  <p style="
-                    color:var(--muted);
-                    font-size:13px;
-                    line-height:1.5;
-                  ">
-                    ${escapeHTML(
-                      course.description ||
-                      "Aucune description disponible."
-                    )}
-                  </p>
-
-                </div>
-              `)
-              .join("")
-          : `
-            <div
-              class="card"
-              style="grid-column:1/-1"
-            >
-              ${emptyState(
-                "fa-solid fa-book-open",
-                "Aucun cours",
-                "Aucun cours n'est actuellement disponible."
-              )}
+    ${canManage ? `
+      <div class="card" style="margin-bottom:18px">
+        <h3 style="font-family:'Space Grotesk',sans-serif;margin-bottom:8px">Attribuer une matière à un enseignant</h3>
+        <p style="color:var(--muted);font-size:12px;margin-bottom:14px">Choisissez la classe, la matière du programme et l'enseignant. L'enseignant pourra ensuite saisir et corriger directement les points de cette matière.</p>
+        ${classes.length && subjects.length && teachers.length ? `
+          <form id="teacher-subject-assignment-form">
+            <div class="form-grid">
+              <div><label class="form-label">Classe</label><select class="app-input" name="class_id" required><option value="">Choisir une classe</option>${classOptions}</select></div>
+              <div><label class="form-label">Matière</label><select class="app-input" name="subject_id" required><option value="">Choisir une matière</option>${subjectOptions}</select></div>
+              <div><label class="form-label">Enseignant</label><select class="app-input" name="teacher_id" required><option value="">Choisir un enseignant</option>${teacherOptions}</select></div>
             </div>
-          `
-      }
+            <p id="teacher-subject-assignment-error" role="alert" style="display:none;color:#ff91a0;margin-top:10px"></p>
+            <button class="btn btn-primary" type="submit" style="margin-top:14px"><i class="fa-solid fa-user-check"></i> Enregistrer l'attribution</button>
+          </form>
+        ` : `<p style="color:var(--muted)">Créez d'abord une classe, ses matières et les fiches des enseignants.</p>`}
+      </div>
+    ` : ""}
 
+    <div class="card" style="margin-bottom:18px">
+      <h3 style="font-family:'Space Grotesk',sans-serif;margin-bottom:14px">Matières attribuées (${visibleAssignments.length})</h3>
+      ${visibleAssignments.length ? `
+        <div class="table-container"><table>
+          <thead><tr><th>Classe</th><th>Matière</th><th>Enseignant</th>${canManage ? "<th>Action</th>" : ""}</tr></thead>
+          <tbody>${visibleAssignments.map(item => {
+            const cls = classes.find(row => String(row.id) === String(item.class_id));
+            const subject = subjects.find(row => String(row.id) === String(item.subject_id));
+            const teacher = teachers.find(row => String(row.id) === String(item.teacher_id));
+            const teacherName = [teacher?.first_name, teacher?.last_name].filter(Boolean).join(" ") || teacher?.email || "Enseignant";
+            return `<tr>
+              <td>${escapeHTML(cls?.name || cls?.class_name || "Classe")}</td>
+              <td>${escapeHTML(subject?.name || subject?.title || "Matière")}</td>
+              <td>${escapeHTML(teacherName)}</td>
+              ${canManage ? `<td><button class="btn btn-danger" type="button" data-delete-teacher-assignment="${escapeHTML(item.id)}">Retirer</button></td>` : ""}
+            </tr>`;
+          }).join("")}</tbody>
+        </table></div>
+      ` : emptyState("fa-solid fa-user-check","Aucune attribution","Les matières affectées aux enseignants apparaîtront ici.")}`
+    </div>
+
+    <div class="card">
+      <h3 style="font-family:'Space Grotesk',sans-serif;margin-bottom:14px">Autres cours et contenus pédagogiques</h3>
+      ${filterBySchool(state.courses).length ? `
+        <div class="cards-grid">${filterBySchool(state.courses).map(course => `
+          <div class="card">
+            <div class="stat-icon"><i class="fa-solid fa-book-open"></i></div>
+            <h3 style="font-family:'Space Grotesk',sans-serif;font-size:17px;margin-bottom:7px">${escapeHTML(course.title || course.name || "Cours")}</h3>
+            <p style="color:var(--muted);font-size:13px;line-height:1.5">${escapeHTML(course.description || "Aucune description disponible.")}</p>
+          </div>
+        `).join("")}</div>
+      ` : emptyState("fa-solid fa-book-open","Aucun contenu pédagogique","Les attributions académiques sont gérées dans la section ci-dessus.")}`
     </div>
   `);
+
+  const form = getElement("teacher-subject-assignment-form");
+  if (form) form.addEventListener("submit", async event => {
+    event.preventDefault();
+    await saveTeacherSubjectAssignment(form);
+  });
+  document.querySelectorAll("[data-delete-teacher-assignment]").forEach(button => {
+    button.addEventListener("click", () => deleteTeacherSubjectAssignment(button.dataset.deleteTeacherAssignment));
+  });
+}
+
+async function saveTeacherSubjectAssignment(form) {
+  if (!(isAdmin() || isDirection() || isSecretariat())) return;
+  const data = new FormData(form);
+  const classId = String(data.get("class_id") || "").trim();
+  const subjectId = String(data.get("subject_id") || "").trim();
+  const teacherId = String(data.get("teacher_id") || "").trim();
+  const errorBox = getElement("teacher-subject-assignment-error");
+  const schoolId = getCurrentSchoolId();
+
+  if (!classId || !subjectId || !teacherId || !schoolId) {
+    if (errorBox) {
+      errorBox.textContent = "Sélectionnez une classe, une matière, un enseignant et vérifiez l'établissement actif.";
+      errorBox.style.display = "block";
+    }
+    return;
+  }
+
+  const programForClass = state.bulletin_class_subjects.filter(item => String(item.class_id) === classId);
+  if (programForClass.length && !programForClass.some(item => String(item.subject_id) === subjectId)) {
+    if (errorBox) {
+      errorBox.textContent = "Cette matière ne figure pas dans le programme enregistré pour cette classe.";
+      errorBox.style.display = "block";
+    }
+    return;
+  }
+
+  try {
+    const { error } = await getSupabase().from("teacher_class_subjects").insert({
+      school_id: schoolId,
+      class_id: classId,
+      subject_id: subjectId,
+      teacher_id: teacherId
+    });
+    if (error) throw error;
+    await loadData();
+    renderCourses();
+  } catch (error) {
+    console.error("Erreur attribution enseignant :", error);
+    if (errorBox) {
+      errorBox.textContent = error.message || "Impossible d'enregistrer cette attribution.";
+      errorBox.style.display = "block";
+    }
+  }
+}
+
+async function deleteTeacherSubjectAssignment(assignmentId) {
+  if (!(isAdmin() || isDirection() || isSecretariat())) return;
+  try {
+    const { error } = await getSupabase().from("teacher_class_subjects").delete().eq("id", assignmentId);
+    if (error) throw error;
+    await loadData();
+    renderCourses();
+  } catch (error) {
+    console.error("Erreur retrait attribution :", error);
+    window.alert(error.message || "Impossible de retirer cette attribution.");
+  }
 }
 
 /* =========================================================
