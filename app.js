@@ -25,7 +25,8 @@ const state = {
   payments: [],
   bulletin_class_subjects: [],
   bulletin_school_settings: [],
-  bulletin_student_assessments: []
+  bulletin_student_assessments: [],
+  national_program_subjects: []
 };
 
 let currentUser = null;
@@ -406,7 +407,8 @@ async function loadData() {
     "payments",
     "bulletin_class_subjects",
     "bulletin_school_settings",
-    "bulletin_student_assessments"
+    "bulletin_student_assessments",
+    "national_program_subjects"
   ];
 
   const results =
@@ -1695,7 +1697,7 @@ async function deleteStudent(
    ========================================================= */
 
 function canManageGrades() {
-  return isAdmin() || isDirection() || isTeacher();
+  return isAdmin() || isDirection() || isSecretariat() || isTeacher();
 }
 
 function getVisibleStudents() {
@@ -1726,10 +1728,33 @@ function getVisibleStudents() {
   return [];
 }
 
+function getTeacherAssignments() {
+  const userId = String(currentProfile?.id || currentUser?.id || currentUser?.authUserId || "");
+  const teacher = filterBySchool(state.teachers).find(item =>
+    [item.user_id, item.profile_id, item.auth_user_id, item.id]
+      .some(value => value && String(value) === userId)
+  );
+  const teacherId = String(teacher?.id || currentUser?.teacherId || "");
+  const courses = filterBySchool(state.courses).filter(course =>
+    teacherId && String(course.teacher_id || "") === teacherId
+  );
+  return {
+    teacherId,
+    courses,
+    classIds: new Set(courses.map(course => String(course.class_id))),
+    subjectIds: new Set(courses.map(course => String(course.subject_id)))
+  };
+}
+
 function getVisibleGrades() {
   const grades = filterBySchool(state.grades);
-  if (isAdmin() || isDirection() || isSecretariat() || isTeacher() || isGestion()) {
-    return grades;
+  if (isAdmin() || isDirection() || isSecretariat() || isGestion()) return grades;
+  if (isTeacher()) {
+    const assignment = getTeacherAssignments();
+    return grades.filter(grade =>
+      assignment.classIds.has(String(grade.class_id || "")) &&
+      assignment.subjectIds.has(String(grade.subject_id || ""))
+    );
   }
   const ids = new Set(getVisibleStudents().map(student => String(student.id)));
   return grades.filter(grade => ids.has(String(grade.student_id || "")));
@@ -1749,9 +1774,15 @@ function getSubjectLabel(subjectId) {
 
 function renderGrades() {
   const grades = getVisibleGrades();
-  const students = getVisibleStudents();
   const canManage = canManageGrades();
-  const subjectOptions = filterBySchool(state.subjects).map(subject =>
+  const assignment = isTeacher() ? getTeacherAssignments() : null;
+  const students = isTeacher()
+    ? getVisibleStudents().filter(student => assignment.classIds.has(String(student.class_id)))
+    : getVisibleStudents();
+  const availableSubjects = isTeacher()
+    ? filterBySchool(state.subjects).filter(subject => assignment.subjectIds.has(String(subject.id)))
+    : filterBySchool(state.subjects);
+  const subjectOptions = availableSubjects.map(subject =>
     `<option value="${escapeHTML(subject.id)}">${escapeHTML(subject.name || subject.title || "Matière")}</option>`
   ).join("");
   const studentOptions = students.map(student =>
@@ -1762,15 +1793,18 @@ function renderGrades() {
     ${pageHeader(
       "Notes",
       canManage
-        ? "Saisir et consulter les résultats scolaires."
+        ? (isTeacher()
+          ? "Saisissez directement les points des élèves dans les cours qui vous sont attribués."
+          : "L'administration peut saisir et corriger directement les résultats de toutes les classes.")
         : "Consulter les résultats qui vous concernent.",
       `<button class="btn btn-secondary" type="button" data-open-bulletins><i class="fa-solid fa-file-pdf"></i> Voir les bulletins</button>`
     )}
 
     ${canManage ? `
       <div class="card" style="margin-bottom:18px">
-        <h3 style="font-family:'Space Grotesk',sans-serif;margin-bottom:14px">Saisir une note</h3>
-        ${students.length && state.subjects.length ? `
+        <h3 style="font-family:'Space Grotesk',sans-serif;margin-bottom:8px">Saisie directe des points</h3>
+        <p style="color:var(--muted);font-size:12px;margin-bottom:14px">Les points enregistrés sont immédiatement pris en compte dans le bulletin. Aucune validation préalable n'est nécessaire.</p>
+        ${students.length && availableSubjects.length ? `
           <form id="grade-form">
             <div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
               <div>
@@ -1783,21 +1817,21 @@ function renderGrades() {
               </div>
               <div>
                 <label class="form-label" for="grade-score">Note obtenue</label>
-                <input class="app-input" id="grade-score" name="score" type="number" step="0.01" required placeholder="Ex. 14">
+                <input class="app-input" id="grade-score" name="score" type="number" min="0" step="0.01" required placeholder="Ex. 14">
               </div>
               <div>
                 <label class="form-label" for="grade-coefficient">Coefficient</label>
                 <input class="app-input" id="grade-coefficient" name="coefficient" type="number" min="0.01" step="0.01" value="1" required>
               </div>
               <div><label class="form-label" for="grade-period">Période</label><select class="app-input" id="grade-period" name="period_number" required><option value="1">1ère période</option><option value="2">2ème période</option><option value="3">3ème période</option><option value="4">4ème période</option></select></div>
-              <div><label class="form-label" for="grade-type">Type d'évaluation</label><select class="app-input" id="grade-type" name="evaluation_type" required><option value="journal">Travaux journaliers</option><option value="exam">Examen semestriel</option></select><small style="color:var(--muted)">Pour un examen semestriel, sélectionnez la 2ème période (S1) ou la 4ème période (S2).</small></div>
+              <div><label class="form-label" for="grade-type">Type d'évaluation</label><select class="app-input" id="grade-type" name="evaluation_type" required><option value="journal">Travaux journaliers</option><option value="exam">Examen semestriel</option></select></div>
               <div><label class="form-label" for="grade-max-score">Note maximale</label><input class="app-input" id="grade-max-score" name="max_score" type="number" min="0.01" step="0.01" value="20" required></div>
               <div><label class="form-label" for="grade-date">Date</label><input class="app-input" id="grade-date" name="date" type="date" value="${new Date().toISOString().slice(0,10)}" required></div>
             </div>
             <p id="grade-form-error" role="alert" style="display:none;color:#ff91a0;margin-top:10px"></p>
-            <button class="btn btn-primary" type="submit" style="margin-top:14px"><i class="fa-solid fa-floppy-disk"></i> Enregistrer la note</button>
+            <button class="btn btn-primary" type="submit" style="margin-top:14px"><i class="fa-solid fa-floppy-disk"></i> Enregistrer directement</button>
           </form>
-        ` : `<p style="color:var(--muted)">Ajoutez d'abord au moins un élève et une matière.</p>`}
+        ` : `<p style="color:var(--muted)">${isTeacher() ? "Aucun cours ne vous est encore attribué. Contactez l'administration pour associer vos cours." : "Ajoutez d'abord des élèves et chargez le programme de la classe."}</p>`}
       </div>
     ` : ""}
 
@@ -1805,22 +1839,23 @@ function renderGrades() {
       ${grades.length ? `
         <div class="table-container">
           <table>
-            <thead><tr><th>Élève</th><th>Matière</th><th>Note</th><th>Coefficient</th><th>Date</th></tr></thead>
+            <thead><tr><th>Élève</th><th>Matière</th><th>Note</th><th>Coefficient</th><th>Période</th><th>Date</th></tr></thead>
             <tbody>
               ${grades.slice().sort((a,b) => String(b.date || b.created_at || "").localeCompare(String(a.date || a.created_at || ""))).map(grade => {
                 const student = students.find(item => String(item.id) === String(grade.student_id));
                 return `<tr>
                   <td>${escapeHTML(grade.student_name || (student ? getStudentLabel(student) : "Élève"))}</td>
                   <td>${escapeHTML(grade.subject_name || getSubjectLabel(grade.subject_id))}</td>
-                  <td><span class="badge">${escapeHTML(grade.score ?? grade.note ?? "—")}</span></td>
+                  <td><span class="badge">${escapeHTML(grade.score ?? grade.note ?? "—")} / ${escapeHTML(grade.max_score ?? 20)}</span></td>
                   <td>${escapeHTML(grade.coefficient ?? "1")}</td>
+                  <td>${escapeHTML(grade.period_number ?? "—")}</td>
                   <td>${formatDate(grade.date || grade.created_at)}</td>
                 </tr>`;
               }).join("")}
             </tbody>
           </table>
         </div>
-      ` : emptyState("fa-solid fa-graduation-cap","Aucune note disponible","Les notes autorisées pour votre compte apparaîtront ici.")}
+      ` : emptyState("fa-solid fa-graduation-cap","Aucune note disponible","Les résultats enregistrés apparaîtront ici.")}`
     </div>
   `);
 
@@ -1845,8 +1880,13 @@ async function saveGrade(form) {
   const evaluationType = String(data.get("evaluation_type") || "journal");
   const maxScore = Number(String(data.get("max_score") || "20").replace(",", "."));
   const errorBox = getElement("grade-form-error");
+  const student = state.students.find(item => String(item.id) === studentId);
+  const subject = state.subjects.find(item => String(item.id) === subjectId);
 
-  if (!studentId || !subjectId || !Number.isFinite(score) || !Number.isFinite(coefficient) || coefficient <= 0 || !date || ![1,2,3,4].includes(periodNumber) || !Number.isFinite(maxScore) || maxScore <= 0 || score > maxScore) {
+  if (!student || !subject || !Number.isFinite(score) || score < 0 ||
+      !Number.isFinite(coefficient) || coefficient <= 0 || !date ||
+      ![1,2,3,4].includes(periodNumber) || !Number.isFinite(maxScore) ||
+      maxScore <= 0 || score > maxScore) {
     if (errorBox) {
       errorBox.textContent = "Vérifiez l'élève, la matière, la note, le coefficient et la date.";
       errorBox.style.display = "block";
@@ -1854,14 +1894,27 @@ async function saveGrade(form) {
     return;
   }
 
-  const sample = state.grades[0] || {};
-  const scoreColumn = Object.prototype.hasOwnProperty.call(sample, "note") &&
-    !Object.prototype.hasOwnProperty.call(sample, "score") ? "note" : "score";
+  if (isTeacher()) {
+    const assignment = getTeacherAssignments();
+    const allowed = assignment.courses.some(course =>
+      String(course.class_id) === String(student.class_id) &&
+      String(course.subject_id) === subjectId
+    );
+    if (!allowed) {
+      if (errorBox) {
+        errorBox.textContent = "Cette matière n'est pas attribuée à votre compte pour la classe de cet élève.";
+        errorBox.style.display = "block";
+      }
+      return;
+    }
+  }
+
   const payload = {
     student_id: studentId,
     subject_id: subjectId,
-    [scoreColumn]: score,
-    coefficient, date,
+    score,
+    coefficient,
+    date,
     period_number: periodNumber,
     evaluation_type: evaluationType,
     max_score: maxScore,
@@ -2816,7 +2869,43 @@ function renderClassForm(existingClass = null) {
               placeholder="Ex. 1ère scientifique">
           </div>
           <div>
-            <label class="form-label">Niveau / section</label>
+            <label class="form-label">Cycle d'enseignement</label>
+            <select class="app-input" name="education_level">
+              <option value="">Choisir le cycle</option>
+              <option value="prescolaire" ${existingClass?.education_level === "prescolaire" ? "selected" : ""}>Préscolaire</option>
+              <option value="primaire" ${existingClass?.education_level === "primaire" ? "selected" : ""}>Primaire</option>
+              <option value="secondaire_general" ${existingClass?.education_level === "secondaire_general" ? "selected" : ""}>Secondaire général (7e-8e EB)</option>
+              <option value="humanites_generales" ${existingClass?.education_level === "humanites_generales" ? "selected" : ""}>Humanités générales</option>
+              <option value="humanites_techniques" ${existingClass?.education_level === "humanites_techniques" ? "selected" : ""}>Humanités techniques</option>
+              <option value="humanites_professionnelles" ${existingClass?.education_level === "humanites_professionnelles" ? "selected" : ""}>Humanités professionnelles</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Année / niveau de classe</label>
+            <input class="app-input" name="grade_level" maxlength="60"
+              value="${escapeHTML(existingClass?.grade_level || "")}"
+              placeholder="Ex. 1H, 2H, 3H, 4H, 7EB, 6P">
+          </div>
+          <div>
+            <label class="form-label">Section</label>
+            <input class="app-input" name="section" maxlength="100"
+              value="${escapeHTML(existingClass?.section || "")}"
+              placeholder="Ex. Scientifique, Littéraire, Pédagogique">
+          </div>
+          <div>
+            <label class="form-label">Option</label>
+            <input class="app-input" name="option_name" maxlength="120"
+              value="${escapeHTML(existingClass?.option_name || "")}"
+              placeholder="Ex. Math-Physique, Chimie-Biologie">
+          </div>
+          <div>
+            <label class="form-label">Version du programme</label>
+            <input class="app-input" name="curriculum_version" maxlength="40"
+              value="${escapeHTML(existingClass?.curriculum_version || "RDC-2026")}"
+              placeholder="RDC-2026">
+          </div>
+          <div>
+            <label class="form-label">Niveau / description interne</label>
             <input class="app-input" name="level" maxlength="100"
               value="${escapeHTML(existingClass?.level || "")}"
               placeholder="Ex. Secondaire">
@@ -2870,7 +2959,16 @@ async function saveClass(form, existingClass = null) {
   const sample = state.classes[0] || {};
   const nameColumn = Object.prototype.hasOwnProperty.call(sample, "class_name") &&
     !Object.prototype.hasOwnProperty.call(sample, "name") ? "class_name" : "name";
-  const payload = { [nameColumn]: className, level: level || null, teacher_id: teacherId || null };
+  const payload = {
+    [nameColumn]: className,
+    level: level || null,
+    teacher_id: teacherId || null,
+    education_level: String(formData.get("education_level") || "").trim() || null,
+    grade_level: String(formData.get("grade_level") || "").trim() || null,
+    section: String(formData.get("section") || "").trim(),
+    option_name: String(formData.get("option_name") || "").trim(),
+    curriculum_version: String(formData.get("curriculum_version") || "RDC-2026").trim()
+  };
   const schoolId = getCurrentSchoolId();
   if (schoolId) payload.school_id = schoolId;
 
