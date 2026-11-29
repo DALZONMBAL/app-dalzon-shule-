@@ -3017,8 +3017,8 @@ function renderClassForm(existingClass = null) {
           <div>
             <label class="form-label">Version du programme</label>
             <input class="app-input" name="curriculum_version" maxlength="40"
-              value="${escapeHTML(existingClass?.curriculum_version || "RDC-2026")}"
-              placeholder="RDC-2026">
+              value="${escapeHTML(existingClass?.curriculum_version || "RDC-2026-2027")}"
+              placeholder="RDC-2026-2027">
           </div>
           <div>
             <label class="form-label">Niveau / description interne</label>
@@ -3083,7 +3083,7 @@ async function saveClass(form, existingClass = null) {
     grade_level: String(formData.get("grade_level") || "").trim() || null,
     section: String(formData.get("section") || "").trim(),
     option_name: String(formData.get("option_name") || "").trim(),
-    curriculum_version: String(formData.get("curriculum_version") || "RDC-2026").trim()
+    curriculum_version: String(formData.get("curriculum_version") || "RDC-2026-2027").trim()
   };
   const schoolId = getCurrentSchoolId();
   if (schoolId) payload.school_id = schoolId;
@@ -3249,7 +3249,7 @@ async function importNationalProgramCsv() {
       max_exam_s1: Number(cols[9] || 60),
       max_work_s2: Number(cols[10] || 30),
       max_exam_s2: Number(cols[11] || 60),
-      curriculum_version: cols[12] || "RDC-2026",
+      curriculum_version: cols[12] || "RDC-2026-2027",
       source_title: "MINEDU-NC — Programmes nationaux",
       source_url: cols[13] || "https://edu-nc.gouv.cd/programmes-nationaux",
       active: true
