@@ -60,6 +60,53 @@ WITH CHECK (public.dalzon_my_role() IN ('admin','direction','secretariat'));
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.national_program_subjects TO authenticated;
 
+-- Attribution explicite des matières aux enseignants, par classe.
+CREATE TABLE IF NOT EXISTS public.teacher_class_subjects (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  school_id uuid NOT NULL,
+  class_id uuid NOT NULL REFERENCES public.classes(id) ON DELETE CASCADE,
+  subject_id uuid NOT NULL REFERENCES public.subjects(id) ON DELETE CASCADE,
+  teacher_id uuid NOT NULL REFERENCES public.teachers(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (school_id, class_id, subject_id, teacher_id)
+);
+
+CREATE INDEX IF NOT EXISTS teacher_class_subjects_teacher_idx
+ON public.teacher_class_subjects (school_id, teacher_id, class_id);
+
+ALTER TABLE public.teacher_class_subjects ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS dalzon_teacher_class_subjects_select ON public.teacher_class_subjects;
+CREATE POLICY dalzon_teacher_class_subjects_select
+ON public.teacher_class_subjects
+FOR SELECT TO authenticated
+USING (
+  school_id::text = public.dalzon_my_school_id()
+  AND (
+    public.dalzon_my_role() IN ('admin','direction','secretariat')
+    OR EXISTS (
+      SELECT 1 FROM public.teachers t
+      WHERE t.id = teacher_class_subjects.teacher_id
+        AND t.user_id = auth.uid()
+    )
+  )
+);
+
+DROP POLICY IF EXISTS dalzon_teacher_class_subjects_manage ON public.teacher_class_subjects;
+CREATE POLICY dalzon_teacher_class_subjects_manage
+ON public.teacher_class_subjects
+FOR ALL TO authenticated
+USING (
+  school_id::text = public.dalzon_my_school_id()
+  AND public.dalzon_my_role() IN ('admin','direction','secretariat')
+)
+WITH CHECK (
+  school_id::text = public.dalzon_my_school_id()
+  AND public.dalzon_my_role() IN ('admin','direction','secretariat')
+);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.teacher_class_subjects TO authenticated;
+
 -- Après import d'un nouveau lot de matières, synchroniser les classes existantes.
 CREATE OR REPLACE FUNCTION public.dalzon_refresh_school_programs()
 RETURNS integer
@@ -199,7 +246,7 @@ BEGIN
   END LOOP;
 END $body$;
 
--- Les enseignants peuvent saisir et corriger directement les notes de leurs cours.
+-- Les enseignants peuvent saisir et corriger directement les notes des matières qui leur sont attribuées.
 -- L'administration de l'établissement peut saisir et corriger toutes les notes.
 DROP POLICY IF EXISTS dalzon_grades_academic_insert ON public.grades;
 CREATE POLICY dalzon_grades_academic_insert
@@ -214,14 +261,14 @@ WITH CHECK (
       AND EXISTS (
         SELECT 1
         FROM public.students st
-        JOIN public.courses co
-          ON co.class_id = st.class_id
-         AND co.subject_id = grades.subject_id
+        JOIN public.teacher_class_subjects tcs
+          ON tcs.class_id = st.class_id
+         AND tcs.subject_id = grades.subject_id
+         AND tcs.school_id = grades.school_id
         JOIN public.teachers te
-          ON te.id = co.teacher_id
+          ON te.id = tcs.teacher_id
         WHERE st.id = grades.student_id
           AND te.user_id = auth.uid()
-          AND co.school_id::text = public.dalzon_my_school_id()
       )
     )
   )
@@ -240,14 +287,14 @@ USING (
       AND EXISTS (
         SELECT 1
         FROM public.students st
-        JOIN public.courses co
-          ON co.class_id = st.class_id
-         AND co.subject_id = grades.subject_id
+        JOIN public.teacher_class_subjects tcs
+          ON tcs.class_id = st.class_id
+         AND tcs.subject_id = grades.subject_id
+         AND tcs.school_id = grades.school_id
         JOIN public.teachers te
-          ON te.id = co.teacher_id
+          ON te.id = tcs.teacher_id
         WHERE st.id = grades.student_id
           AND te.user_id = auth.uid()
-          AND co.school_id::text = public.dalzon_my_school_id()
       )
     )
   )
@@ -261,14 +308,14 @@ WITH CHECK (
       AND EXISTS (
         SELECT 1
         FROM public.students st
-        JOIN public.courses co
-          ON co.class_id = st.class_id
-         AND co.subject_id = grades.subject_id
+        JOIN public.teacher_class_subjects tcs
+          ON tcs.class_id = st.class_id
+         AND tcs.subject_id = grades.subject_id
+         AND tcs.school_id = grades.school_id
         JOIN public.teachers te
-          ON te.id = co.teacher_id
+          ON te.id = tcs.teacher_id
         WHERE st.id = grades.student_id
           AND te.user_id = auth.uid()
-          AND co.school_id::text = public.dalzon_my_school_id()
       )
     )
   )
