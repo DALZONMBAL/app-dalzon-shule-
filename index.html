@@ -383,10 +383,7 @@
       transition: background .2s, border-color .2s, transform .2s;
     }
     .pwa-install-action:hover { background: rgba(37,137,255,.22); border-color: rgba(133,190,255,.5); transform: translateY(-1px); }
-    .pwa-login-install { width: 100%; margin-top: 12px; }
-    .pwa-topbar-install { min-height: 38px; padding: 0 12px; margin-right: 14px; white-space: nowrap; }
     .pwa-install-action[hidden] { display: none !important; }
-    @media(max-width:650px) { .pwa-topbar-install span { display:none; } .pwa-topbar-install { width:38px; min-width:38px; padding:0; margin-right:8px; } }
 
     .login-error {
       display: none;
@@ -1398,43 +1395,17 @@
               >
 
 
-              <button
-                type="button"
-                id="password-toggle"
-                class="password-toggle"
-                aria-label="Afficher le mot de passe"
-              >
-                <i class="fa-solid fa-eye"></i>
-              </button>
+              
 
             </div>
 
           </div>
 
 
-          <button
-            type="submit"
-            id="login-button"
-            class="login-button"
-          >
-
-            <i class="fa-solid fa-right-to-bracket"></i>
-
-            <span>
-              Se connecter
-            </span>
-
-          </button>
+          
 
 
-          <button
-            type="button"
-            class="pwa-install-action pwa-login-install"
-            data-install-app
-          >
-            <i class="fa-solid fa-download"></i>
-            <span>Installer l’application</span>
-          </button>
+          
 
           <div
             id="login-error"
@@ -1500,66 +1471,24 @@
         </div>
 
 
-        <button
-          class="nav-link active"
-          data-route="dashboard"
-        >
-          <i class="fa-solid fa-chart-line"></i>
-          <span>Tableau de bord</span>
-        </button>
+        
 
 
-        <button
-          class="nav-link"
-          data-route="grades"
-        >
-          <i class="fa-solid fa-graduation-cap"></i>
-          <span>Notes</span>
-        </button>
+        
 
-        <button
-          class="nav-link"
-          data-route="bulletins"
-        >
-          <i class="fa-solid fa-file-pdf"></i>
-          <span>Bulletins</span>
-        </button>
+        
 
 
-        <button
-          class="nav-link"
-          data-route="courses"
-        >
-          <i class="fa-solid fa-book-open"></i>
-          <span>Cours</span>
-        </button>
+        
 
 
-        <button
-          class="nav-link"
-          data-route="attendance"
-        >
-          <i class="fa-solid fa-calendar-check"></i>
-          <span>Présences</span>
-        </button>
+        
 
 
-        <button
-          class="nav-link"
-          data-route="documents"
-        >
-          <i class="fa-solid fa-file-lines"></i>
-          <span>Documents</span>
-        </button>
+        
 
 
-        <button
-          class="nav-link"
-          data-route="calendar"
-        >
-          <i class="fa-solid fa-calendar-days"></i>
-          <span>Calendrier</span>
-        </button>
+        
 
       </div>
 
@@ -1573,57 +1502,21 @@
         </div>
 
 
-        <button
-          class="nav-link"
-          data-route="students"
-        >
-          <i class="fa-solid fa-users"></i>
-          <span>Élèves</span>
-        </button>
+        
 
 
-        <button
-          class="nav-link"
-          data-route="teachers"
-        >
-          <i class="fa-solid fa-chalkboard-user"></i>
-          <span>Enseignants</span>
-        </button>
+        
 
 
-        <button
-          class="nav-link"
-          data-route="classes"
-        >
-          <i class="fa-solid fa-school"></i>
-          <span>Classes</span>
-        </button>
+        
 
 
-        <button
-          class="nav-link"
-          data-route="subjects"
-        >
-          <i class="fa-solid fa-book"></i>
-          <span>Matières</span>
-        </button>
+        
 
 
-        <button
-          class="nav-link"
-          data-route="payments"
-        >
-          <i class="fa-solid fa-wallet"></i>
-          <span>Paiements</span>
-        </button>
+        
 
-        <button
-          class="nav-link"
-          data-route="users"
-        >
-          <i class="fa-solid fa-user-shield"></i>
-          <span>Comptes utilisateurs</span>
-        </button>
+        
 
       </div>
 
@@ -1637,26 +1530,14 @@
         </div>
 
 
-        <button
-          class="nav-link"
-          data-route="profile"
-        >
-          <i class="fa-solid fa-user"></i>
-          <span>Mon profil</span>
-        </button>
+        
 
       </div>
 
 
       <div class="sidebar-bottom">
 
-        <button
-          class="nav-link logout-button"
-          data-action="logout"
-        >
-          <i class="fa-solid fa-right-from-bracket"></i>
-          <span>Déconnexion</span>
-        </button>
+        
 
       </div>
 
@@ -1681,14 +1562,7 @@
           "
         >
 
-          <button
-            id="mobile-menu"
-            class="mobile-menu"
-            type="button"
-            aria-label="Ouvrir le menu"
-          >
-            <i class="fa-solid fa-bars"></i>
-          </button>
+          
 
 
           <div
@@ -1701,9 +1575,7 @@
         </div>
 
 
-        <button type="button" class="pwa-install-action pwa-topbar-install" data-install-app>
-          <i class="fa-solid fa-download"></i><span>Installer</span>
-        </button>
+        
 
         <div class="topbar-user">
 
@@ -2572,49 +2444,10 @@
   </script>
 
 
+  
   <script>
   (function () {
     "use strict";
-    var installPrompt = null;
-    var installButtons = document.querySelectorAll("[data-install-app]");
-    var isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-
-    function setInstalled() {
-      installButtons.forEach(function (button) {
-        button.innerHTML = '<i class="fa-solid fa-check"></i><span>Application installée</span>';
-        button.disabled = true;
-      });
-    }
-
-    if (isStandalone) setInstalled();
-
-    window.addEventListener("beforeinstallprompt", function (event) {
-      event.preventDefault();
-      installPrompt = event;
-    });
-
-    window.addEventListener("appinstalled", function () {
-      installPrompt = null;
-      setInstalled();
-    });
-
-    installButtons.forEach(function (button) {
-      button.addEventListener("click", async function () {
-        if (isStandalone) return setInstalled();
-        if (installPrompt) {
-          installPrompt.prompt();
-          try {
-            var choice = await installPrompt.userChoice;
-            if (choice && choice.outcome === "accepted") setInstalled();
-          } finally {
-            installPrompt = null;
-          }
-          return;
-        }
-        alert("Pour installer DALZON SHULE : ouvrez le menu de votre navigateur (⋮), puis choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».");
-      });
-    });
-
     if ("serviceWorker" in navigator && location.protocol === "https:") {
       window.addEventListener("load", function () {
         navigator.serviceWorker.register("./sw.js", { scope: "./" })
