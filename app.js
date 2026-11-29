@@ -1811,6 +1811,7 @@ function renderGrades() {
         <p style="color:var(--muted);font-size:12px;margin-bottom:14px">Les points enregistrés sont immédiatement pris en compte dans le bulletin. Aucune validation préalable n'est nécessaire.</p>
         ${students.length && availableSubjects.length ? `
           <form id="grade-form">
+            <input type="hidden" id="grade-id" name="grade_id" value="">
             <div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
               <div>
                 <label class="form-label" for="grade-student">Élève</label>
@@ -1834,7 +1835,7 @@ function renderGrades() {
               <div><label class="form-label" for="grade-date">Date</label><input class="app-input" id="grade-date" name="date" type="date" value="${new Date().toISOString().slice(0,10)}" required></div>
             </div>
             <p id="grade-form-error" role="alert" style="display:none;color:#ff91a0;margin-top:10px"></p>
-            <button class="btn btn-primary" type="submit" style="margin-top:14px"><i class="fa-solid fa-floppy-disk"></i> Enregistrer directement</button>
+            <button class="btn btn-primary" id="grade-submit" type="submit" style="margin-top:14px"><i class="fa-solid fa-floppy-disk"></i> Enregistrer directement</button>
           </form>
         ` : `<p style="color:var(--muted)">${isTeacher() ? "Aucun cours ne vous est encore attribué. Contactez l'administration pour associer vos cours." : "Ajoutez d'abord des élèves et chargez le programme de la classe."}</p>`}
       </div>
@@ -1844,7 +1845,7 @@ function renderGrades() {
       ${grades.length ? `
         <div class="table-container">
           <table>
-            <thead><tr><th>Élève</th><th>Matière</th><th>Note</th><th>Coefficient</th><th>Période</th><th>Date</th></tr></thead>
+            <thead><tr><th>Élève</th><th>Matière</th><th>Note</th><th>Coefficient</th><th>Période</th><th>Date</th>${canManage ? "<th>Action</th>" : ""}</tr></thead>
             <tbody>
               ${grades.slice().sort((a,b) => String(b.date || b.created_at || "").localeCompare(String(a.date || a.created_at || ""))).map(grade => {
                 const student = students.find(item => String(item.id) === String(grade.student_id));
@@ -1855,6 +1856,7 @@ function renderGrades() {
                   <td>${escapeHTML(grade.coefficient ?? "1")}</td>
                   <td>${escapeHTML(grade.period_number ?? "—")}</td>
                   <td>${formatDate(grade.date || grade.created_at)}</td>
+                  ${canManage ? `<td><button class="btn" type="button" data-edit-grade="${escapeHTML(grade.id)}"><i class="fa-solid fa-pen"></i> Modifier</button></td>` : ""}
                 </tr>`;
               }).join("")}
             </tbody>
@@ -1868,6 +1870,30 @@ function renderGrades() {
   if (form) form.addEventListener("submit", async event => {
     event.preventDefault();
     await saveGrade(form);
+  });
+  document.querySelectorAll("[data-edit-grade]").forEach(button => {
+    button.addEventListener("click", () => {
+      const grade = state.grades.find(item => String(item.id) === button.dataset.editGrade);
+      if (!grade) return;
+      const fields = {
+        "grade-id": grade.id,
+        "grade-student": grade.student_id,
+        "grade-subject": grade.subject_id,
+        "grade-score": grade.score ?? grade.note ?? "",
+        "grade-coefficient": grade.coefficient ?? 1,
+        "grade-period": grade.period_number ?? 1,
+        "grade-type": grade.evaluation_type || "journal",
+        "grade-max-score": grade.max_score ?? 20,
+        "grade-date": String(grade.date || grade.created_at || "").slice(0, 10)
+      };
+      Object.entries(fields).forEach(([id, value]) => {
+        const field = getElement(id);
+        if (field) field.value = value;
+      });
+      const submit = getElement("grade-submit");
+      if (submit) submit.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Enregistrer la correction';
+      getElement("grade-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   });
   const bulletinButton = document.querySelector("[data-open-bulletins]");
   if (bulletinButton) bulletinButton.addEventListener("click", () => navigate("bulletins"));
@@ -1930,10 +1956,13 @@ async function saveGrade(form) {
   };
   const schoolId = getCurrentSchoolId();
   if (schoolId) payload.school_id = schoolId;
+  const gradeId = String(data.get("grade_id") || "").trim();
 
   try {
-    const { error } = await getSupabase().from("grades").insert(payload);
-    if (error) throw error;
+    const result = gradeId
+      ? await getSupabase().from("grades").update(payload).eq("id", gradeId)
+      : await getSupabase().from("grades").insert(payload);
+    if (result.error) throw result.error;
     await loadData();
     renderGrades();
   } catch (error) {
