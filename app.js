@@ -2269,7 +2269,7 @@ function renderCourses() {
             </tr>`;
           }).join("")}</tbody>
         </table></div>
-      ` : emptyState("fa-solid fa-user-check","Aucune attribution","Les matières affectées aux enseignants apparaîtront ici.")}`
+      ` : emptyState("fa-solid fa-user-check","Aucune attribution","Les matières affectées aux enseignants apparaîtront ici.")}
     </div>
 
     <div class="card">
@@ -2282,7 +2282,7 @@ function renderCourses() {
             <p style="color:var(--muted);font-size:13px;line-height:1.5">${escapeHTML(course.description || "Aucune description disponible.")}</p>
           </div>
         `).join("")}</div>
-      ` : emptyState("fa-solid fa-book-open","Aucun contenu pédagogique","Les attributions académiques sont gérées dans la section ci-dessus.")}`
+      ` : emptyState("fa-solid fa-book-open","Aucun contenu pédagogique","Les attributions académiques sont gérées dans la section ci-dessus.")}
     </div>
   `);
 
