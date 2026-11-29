@@ -59,64 +59,61 @@ WITH CHECK (public.dalzon_my_role() IN ('admin','direction'));
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.national_program_subjects TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.dalzon_sync_class_program_subjects()
-RETURNS trigger
+CREATE OR REPLACE FUNCTION public.dalzon_apply_program_to_class(p_class_id uuid)
+RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $
 DECLARE
+  class_row record;
   program_row record;
   subject_uuid uuid;
   class_school uuid;
   class_label text;
 BEGIN
-  class_school := NEW.school_id;
-  class_label := COALESCE(NEW.name, NEW.class_name, 'Classe');
+  SELECT * INTO class_row FROM public.classes WHERE id = p_class_id;
+  IF NOT FOUND THEN RETURN; END IF;
+  class_school := class_row.school_id;
+  class_label := COALESCE(to_jsonb(class_row)->>'name', to_jsonb(class_row)->>'class_name', 'Classe');
 
-  IF NEW.education_level IS NULL OR NEW.grade_level IS NULL OR class_school IS NULL THEN
-    RETURN NEW;
+  IF class_row.education_level IS NULL OR class_row.grade_level IS NULL OR class_school IS NULL THEN
+    RETURN;
   END IF;
 
   FOR program_row IN
-    SELECT *
-    FROM public.national_program_subjects p
+    SELECT * FROM public.national_program_subjects p
     WHERE p.active = true
-      AND lower(trim(p.education_level)) = lower(trim(NEW.education_level))
-      AND lower(trim(p.grade_level)) = lower(trim(NEW.grade_level))
-      AND lower(trim(COALESCE(p.section, ''))) = lower(trim(COALESCE(NEW.section, '')))
-      AND lower(trim(COALESCE(p.option_name, ''))) = lower(trim(COALESCE(NEW.option_name, '')))
-      AND COALESCE(p.curriculum_version, 'RDC-2026') = COALESCE(NEW.curriculum_version, 'RDC-2026')
+      AND lower(trim(p.education_level)) = lower(trim(class_row.education_level))
+      AND lower(trim(p.grade_level)) = lower(trim(class_row.grade_level))
+      AND lower(trim(COALESCE(p.section, ''))) = lower(trim(COALESCE(class_row.section, '')))
+      AND lower(trim(COALESCE(p.option_name, ''))) = lower(trim(COALESCE(class_row.option_name, '')))
+      AND COALESCE(p.curriculum_version, 'RDC-2026') = COALESCE(class_row.curriculum_version, 'RDC-2026')
     ORDER BY p.display_order, p.subject_name
   LOOP
     SELECT s.id INTO subject_uuid
     FROM public.subjects s
     WHERE s.school_id = class_school
-      AND lower(trim(COALESCE(s.name, s.title, ''))) = lower(trim(program_row.subject_name))
+      AND lower(trim(COALESCE(to_jsonb(s)->>'name', to_jsonb(s)->>'title', ''))) = lower(trim(program_row.subject_name))
     LIMIT 1;
 
     IF subject_uuid IS NULL THEN
       INSERT INTO public.subjects (school_id, name, description)
-      VALUES (
-        class_school,
-        program_row.subject_name,
-        'Programme national RDC — ' || class_label || ' — ' || program_row.curriculum_version
-      )
+      VALUES (class_school, program_row.subject_name,
+        'Programme national RDC — ' || class_label || ' — ' || program_row.curriculum_version)
       RETURNING id INTO subject_uuid;
     END IF;
 
     IF NOT EXISTS (
       SELECT 1 FROM public.bulletin_class_subjects b
-      WHERE b.school_id = class_school
-        AND b.class_id = NEW.id
+      WHERE b.school_id = class_school AND b.class_id = class_row.id
         AND lower(trim(b.subject_name)) = lower(trim(program_row.subject_name))
     ) THEN
       INSERT INTO public.bulletin_class_subjects (
-        school_id, class_id, subject_id, subject_name,
-        domain_name, subdomain_name, display_order,
-        max_work_s1, max_exam_s1, max_work_s2, max_exam_s2
+        school_id, class_id, subject_id, subject_name, domain_name, subdomain_name,
+        display_order, max_work_s1, max_exam_s1, max_work_s2, max_exam_s2
       ) VALUES (
-        class_school, NEW.id, subject_uuid, program_row.subject_name,
+        class_school, class_row.id, subject_uuid, program_row.subject_name,
         program_row.domain_name, program_row.subdomain_name, program_row.display_order,
         program_row.max_work_s1, program_row.max_exam_s1,
         program_row.max_work_s2, program_row.max_exam_s2
@@ -124,10 +121,20 @@ BEGIN
     END IF;
     subject_uuid := NULL;
   END LOOP;
+END;
+$;
 
+CREATE OR REPLACE FUNCTION public.dalzon_sync_class_program_subjects()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $
+BEGIN
+  PERFORM public.dalzon_apply_program_to_class(NEW.id);
   RETURN NEW;
 END;
-$$;
+$;
 
 DROP TRIGGER IF EXISTS dalzon_sync_class_program_subjects_trigger ON public.classes;
 CREATE TRIGGER dalzon_sync_class_program_subjects_trigger
@@ -137,15 +144,15 @@ FOR EACH ROW
 EXECUTE FUNCTION public.dalzon_sync_class_program_subjects();
 
 -- Rattrape aussi les classes déjà créées après le chargement du référentiel.
-DO $$
+DO $
 DECLARE c record;
 BEGIN
-  FOR c IN SELECT * FROM public.classes
+  FOR c IN SELECT id FROM public.classes
     WHERE education_level IS NOT NULL AND grade_level IS NOT NULL
   LOOP
-    PERFORM public.dalzon_sync_class_program_subjects() FROM (SELECT c.*) AS ignored;
+    PERFORM public.dalzon_apply_program_to_class(c.id);
   END LOOP;
-END $$;
+END $;
 
 -- Les enseignants peuvent saisir et corriger directement les notes de leurs cours.
 -- L'administration de l'établissement peut saisir et corriger toutes les notes.
