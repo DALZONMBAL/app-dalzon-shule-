@@ -10,6 +10,12 @@ ALTER TABLE public.classes
   ADD COLUMN IF NOT EXISTS curriculum_version text DEFAULT 'RDC-2026-2027';
 ALTER TABLE public.classes ALTER COLUMN curriculum_version SET DEFAULT 'RDC-2026-2027';
 
+-- Mettre à niveau les classes déjà créées avec l'ancienne étiquette de version.
+UPDATE public.classes
+SET curriculum_version = 'RDC-2026-2027'
+WHERE curriculum_version IS NULL OR curriculum_version = 'RDC-2026';
+
+
 CREATE TABLE IF NOT EXISTS public.national_program_subjects (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   education_level text NOT NULL,
