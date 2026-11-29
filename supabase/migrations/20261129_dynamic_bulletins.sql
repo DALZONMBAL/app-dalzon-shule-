@@ -105,3 +105,39 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.bulletin_class_subjects TO authen
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.bulletin_school_settings TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
+
+
+CREATE TABLE IF NOT EXISTS public.bulletin_student_assessments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  school_id uuid NOT NULL,
+  student_id uuid NOT NULL REFERENCES public.students(id) ON DELETE CASCADE,
+  academic_year text NOT NULL,
+  application text,
+  conduct text,
+  decision text,
+  repechage_note text,
+  council_comment text,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(student_id, academic_year)
+);
+
+ALTER TABLE public.bulletin_student_assessments ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS dalzon_bulletin_assessments_select ON public.bulletin_student_assessments;
+CREATE POLICY dalzon_bulletin_assessments_select ON public.bulletin_student_assessments
+FOR SELECT TO authenticated
+USING (school_id::text = public.dalzon_my_school_id());
+
+DROP POLICY IF EXISTS dalzon_bulletin_assessments_manage ON public.bulletin_student_assessments;
+CREATE POLICY dalzon_bulletin_assessments_manage ON public.bulletin_student_assessments
+FOR ALL TO authenticated
+USING (
+  public.dalzon_my_role() IN ('admin','direction','secretariat')
+  AND school_id::text = public.dalzon_my_school_id()
+)
+WITH CHECK (
+  public.dalzon_my_role() IN ('admin','direction','secretariat')
+  AND school_id::text = public.dalzon_my_school_id()
+);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.bulletin_student_assessments TO authenticated;
+NOTIFY pgrst, 'reload schema';
