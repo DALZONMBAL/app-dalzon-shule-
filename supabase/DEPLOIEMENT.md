@@ -9,18 +9,20 @@ Les fichiers de l'application sont dans le dépôt GitHub. Les éléments Supaba
 3. Ouvrir `supabase/migrations/20261128_repair_missing_school_tables.sql` dans GitHub.
 4. Copier tout son contenu dans SQL Editor et exécuter une seule fois. Cette migration ajoute les champs `email`, `phone` et `address` utilisés par le formulaire des élèves, et crée `teachers` et `subjects` si ces tables sont absentes. Elle ne supprime aucune donnée.
 5. Si `20261105_dalzon_roles_and_rls.sql` n'a jamais été exécutée, l'exécuter ensuite. Si elle a déjà été exécutée, ne pas la relancer.
-6. Si Supabase affiche une erreur, arrêter et transmettre le message exact avant toute autre modification. Ne pas désactiver RLS.
+6. Exécuter `20261205_school_management_phase1.sql`. Le bloc PostgreSQL DO a été corrigé ; cette migration ajoute les champs des reçus, présences, notes et logos sans supprimer les anciennes données.
+7. Exécuter `20261205_school_identity_access_fix.sql`. Elle ajoute les couleurs de l'école et les droits de lecture/modification de son propre établissement.
+8. Si Supabase affiche une erreur, arrêter et transmettre le message exact avant toute autre modification. Ne pas désactiver RLS.
 
-La migration de réparation crée les structures manquantes utilisées par `app.js`. La migration de novembre ajoute ensuite les liaisons des comptes et les règles de sécurité avancées par rôle.
+Les migrations sont additives et préservent les données existantes. Elles doivent être exécutées dans cet ordre pour que les fonctions de sécurité et les policies soient disponibles.
 
-## 2. Déployer la création sécurisée des comptes
+## 2. Déployer ou redéployer la création sécurisée des comptes
 
 Fichier source : `supabase/functions/admin-create-user/index.ts`.
 
 1. Dans Supabase, ouvrir **Edge Functions**.
-2. Créer une fonction nommée exactement `admin-create-user`.
-3. Coller le contenu du fichier ci-dessus dans l'éditeur de la fonction.
-4. Déployer la fonction.
+2. Si la fonction existe déjà, ouvrir cette fonction pour la mettre à jour ; sinon, la créer sous le nom exact `admin-create-user`.
+3. Copier le contenu actuel de `supabase/functions/admin-create-user/index.ts` depuis GitHub dans l'éditeur.
+4. Cliquer sur **Deploy updates** (ou **Déployer**) pour publier la version corrigée.
 5. Vérifier que les variables serveur Supabase `SUPABASE_URL`, `SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY` sont disponibles dans l'environnement de la fonction.
 
 **Important :** la clé `service_role` reste uniquement côté serveur dans les secrets Supabase. Ne jamais la copier dans `index.html`, `app.js`, GitHub Pages ou un navigateur.
