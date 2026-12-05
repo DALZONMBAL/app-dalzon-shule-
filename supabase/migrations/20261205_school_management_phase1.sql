@@ -41,7 +41,7 @@ ALTER TABLE IF EXISTS public.attendance
 -- Indexes are created only when the underlying columns exist.
 -- This keeps the migration compatible with older installations whose
 -- payments/attendance tables use different timestamp or date column names.
-DO $
+DO $$
 BEGIN
   IF to_regclass('public.grades') IS NOT NULL
      AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='grades' AND column_name='school_id')
@@ -74,7 +74,7 @@ BEGIN
       ON public.payments (school_id, receipt_number)
       WHERE receipt_number IS NOT NULL;
   END IF;
-END $;
+END $$;
 
 -- Public read access for school logos; only authenticated school admins/direction
 -- can upload or modify a logo inside their own school folder.
