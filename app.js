@@ -364,30 +364,27 @@ async function loadCurrentUser() {
 
 async function loadTable(tableName) {
   const supabase = getSupabase();
+  const pageSize = 1000;
+  const allRows = [];
 
   try {
-    const { data, error } =
-      await supabase
+    for (let from = 0; ; from += pageSize) {
+      const { data, error } = await supabase
         .from(tableName)
-        .select("*");
+        .select("*")
+        .range(from, from + pageSize - 1);
 
-    if (error) {
-      console.error(
-        `Erreur chargement ${tableName}:`,
-        error
-      );
+      if (error) throw error;
 
-      return [];
+      const page = data || [];
+      allRows.push(...page);
+
+      if (page.length < pageSize) break;
     }
 
-    return data || [];
-
+    return allRows;
   } catch (error) {
-    console.error(
-      `Erreur chargement ${tableName}:`,
-      error
-    );
-
+    console.error(`Erreur chargement paginé ${tableName}:`, error);
     return [];
   }
 }
