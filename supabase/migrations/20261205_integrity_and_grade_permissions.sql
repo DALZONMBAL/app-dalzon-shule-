@@ -103,9 +103,14 @@ WITH CHECK (
 
 -- The program-application function is an internal helper called by the
 -- SECURITY DEFINER trigger and refresh function, not a public RPC endpoint.
-REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM anon;
-REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM authenticated;
+DO $
+BEGIN
+  IF to_regprocedure('public.dalzon_apply_program_to_class(uuid)') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM anon;
+    REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM authenticated;
+  END IF;
+END $;
 
 
 -- Students: teacher visibility follows explicit class/subject assignments,
