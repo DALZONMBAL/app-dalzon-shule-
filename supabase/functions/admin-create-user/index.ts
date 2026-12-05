@@ -73,6 +73,12 @@ Deno.serve(async (req: Request) => {
         headers: corsHeaders
       });
     }
+    if (!adminProfile.school_id) {
+      return new Response(JSON.stringify({ error: "Votre compte administrateur n'est associé à aucun établissement. Associez-le à une école avant de créer des utilisateurs." }), {
+        status: 409,
+        headers: corsHeaders
+      });
+    }
 
     const body = await req.json();
     const firstName = String(body.first_name || "").trim();
