@@ -27,7 +27,8 @@ const state = {
   bulletin_school_settings: [],
   bulletin_student_assessments: [],
   national_program_subjects: [],
-  teacher_class_subjects: []
+  teacher_class_subjects: [],
+  loadErrors: {}
 };
 
 let currentUser = null;
@@ -383,14 +384,17 @@ async function loadTable(tableName) {
       if (page.length < pageSize) break;
     }
 
+    delete state.loadErrors[tableName];
     return allRows;
   } catch (error) {
+    state.loadErrors[tableName] = error?.message || String(error);
     console.error(`Erreur chargement paginé ${tableName}:`, error);
     return [];
   }
 }
 
 async function loadData() {
+  state.loadErrors = {};
   const tables = [
     "schools",
     "profiles",
@@ -427,6 +431,14 @@ async function loadData() {
     "DALZON SHULE : données chargées",
     state
   );
+
+  const failedTables = Object.keys(state.loadErrors);
+  if (failedTables.length) {
+    console.warn(
+      "DALZON SHULE : certaines tables n'ont pas pu être chargées. Les vues concernées peuvent être incomplètes.",
+      state.loadErrors
+    );
+  }
 }
 
 /* =========================================================
