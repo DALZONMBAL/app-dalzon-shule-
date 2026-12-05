@@ -1794,6 +1794,38 @@ function printStudentCard(studentId) {
   openPrintDocument("Carte élève - " + getStudentLabel(student), body);
 }
 
+
+function printClassRoster(classId) {
+  const cls = filterBySchool(state.classes).find(item => String(item.id) === String(classId));
+  if (!cls) return;
+  const students = filterBySchool(state.students).filter(item => String(item.class_id) === String(classId));
+  const school = getSchoolBranding();
+  const logo = school.logo ? '<img src="' + escapeHTML(school.logo) + '" alt="Logo">' : "";
+  const rows = students.map((student,index) => '<tr><td>' + (index+1) + '</td><td>' + escapeHTML(getStudentLabel(student)) + '</td><td>' + escapeHTML(student.matricule || "—") + '</td><td>' + escapeHTML(student.sex || "—") + '</td><td>' + escapeHTML(student.date_of_birth || "—") + '</td><td>' + escapeHTML(student.phone || "") + '</td></tr>').join("");
+  const body = '<div class="brand">' + logo + '<div><h1>' + escapeHTML(school.name) + '</h1><div class="muted">' + escapeHTML(school.address || school.city) + ' · ' + escapeHTML(school.phone) + '</div><strong>LISTE DES ÉLÈVES — ' + escapeHTML(cls.name || cls.class_name || "Classe") + '</strong><div class="muted">Année scolaire : ' + escapeHTML(school.academicYear) + ' · Effectif : ' + students.length + '</div></div></div><table><thead><tr><th>N°</th><th>Nom complet</th><th>Matricule</th><th>Sexe</th><th>Date de naissance</th><th>Téléphone</th></tr></thead><tbody>' + rows + '</tbody></table><div class="signature"><div>Secrétariat</div><div>Direction</div><div>Cachet de l’établissement</div></div>';
+  openPrintDocument("Liste de classe - " + (cls.name || cls.class_name || ""), body);
+}
+
+function printGradeSheet(classId, subjectId) {
+  const cls = filterBySchool(state.classes).find(item => String(item.id) === String(classId));
+  const subject = filterBySchool(state.subjects).find(item => String(item.id) === String(subjectId));
+  if (!cls || !subject) {
+    window.alert("Choisissez une classe et une matière.");
+    return;
+  }
+  const students = filterBySchool(state.students).filter(item => String(item.class_id) === String(classId));
+  const grades = getVisibleGrades().filter(item => String(item.subject_id) === String(subjectId));
+  const school = getSchoolBranding();
+  const logo = school.logo ? '<img src="' + escapeHTML(school.logo) + '" alt="Logo">' : "";
+  const rows = students.map((student,index) => {
+    const studentGrades = grades.filter(item => String(item.student_id) === String(student.id));
+    const values = studentGrades.map(item => escapeHTML(item.score ?? item.note ?? "—") + " / " + escapeHTML(item.max_score ?? "20")).join(", ") || "—";
+    return '<tr><td>' + (index+1) + '</td><td>' + escapeHTML(getStudentLabel(student)) + '</td><td>' + escapeHTML(student.matricule || "—") + '</td><td>' + values + '</td><td></td></tr>';
+  }).join("");
+  const body = '<div class="brand">' + logo + '<div><h1>' + escapeHTML(school.name) + '</h1><div class="muted">' + escapeHTML(school.address || school.city) + '</div><strong>FICHE DE COTATION PAR COURS</strong><div class="muted">Classe : ' + escapeHTML(cls.name || cls.class_name || "") + ' · Matière : ' + escapeHTML(subject.name || subject.title || "") + ' · Année : ' + escapeHTML(school.academicYear) + '</div></div></div><table><thead><tr><th>N°</th><th>Élève</th><th>Matricule</th><th>Points enregistrés</th><th>Signature</th></tr></thead><tbody>' + rows + '</tbody></table><div class="signature"><div>Enseignant</div><div>Titulaire</div><div>Direction</div></div>';
+  openPrintDocument("Fiche de cotation - " + (subject.name || subject.title || ""), body);
+}
+
 function printPaymentReceipt(paymentId) {
   const payment = getVisiblePayments().find(item => String(item.id) === String(paymentId));
   if (!payment) return;
@@ -2052,7 +2084,17 @@ function renderGrades() {
         </div>
       ` : emptyState("fa-solid fa-graduation-cap","Aucune note disponible","Les résultats enregistrés apparaîtront ici.")}
     </div>
+    <div class="card no-print" style="margin-top:16px">
+      <h3 style="font-family:'Space Grotesk',sans-serif;margin-bottom:10px">Fiche de points par cours</h3>
+      <div class="form-grid">
+        <div><label class="form-label" for="grade-sheet-class">Classe</label><select class="app-input" id="grade-sheet-class"><option value="">Choisir une classe</option>${classOptions}</select></div>
+        <div><label class="form-label" for="grade-sheet-subject">Matière</label><select class="app-input" id="grade-sheet-subject"><option value="">Choisir une matière</option>${subjectOptions}</select></div>
+      </div>
+      <button class="btn btn-secondary" type="button" id="print-grade-sheet" style="margin-top:12px"><i class="fa-solid fa-print"></i> Imprimer la fiche de points</button>
+    </div>
   `);
+
+  getElement("print-grade-sheet")?.addEventListener("click", () => printGradeSheet(getElement("grade-sheet-class")?.value, getElement("grade-sheet-subject")?.value));
 
   const classSelect = getElement("grade-class");
   const studentSelect = getElement("grade-student");
@@ -3219,6 +3261,9 @@ function renderClasses() {
                 <p style="color:var(--muted);font-size:12px;">
                   ${cls.level ? `Niveau : ${escapeHTML(cls.level)}` : "Classe scolaire"}
                 </p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:15px;">
+                  <button class="btn btn-secondary" type="button" data-print-class-roster="${escapeHTML(cls.id)}"><i class="fa-solid fa-print"></i> Fiche de classe</button>
+                </div>
                 ${canManage ? `
                   <div style="display:flex;gap:8px;margin-top:15px;">
                     <button class="btn" data-edit-class="${escapeHTML(cls.id)}">
@@ -3237,6 +3282,10 @@ function renderClasses() {
       }
     </div>
   `);
+
+  document.querySelectorAll("[data-print-class-roster]").forEach(button => {
+    button.addEventListener("click", () => printClassRoster(button.dataset.printClassRoster));
+  });
 
   const addButton = getElement("add-class-button");
   if (addButton) addButton.addEventListener("click", () => renderClassForm());
