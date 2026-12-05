@@ -433,28 +433,54 @@ async function loadData() {
     "teacher_class_subjects"
   ];
 
-  const results =
-    await Promise.all(
-      tables.map(table => loadTable(table, schoolId))
-    );
+  // Une table en erreur ne doit pas empêcher toutes les autres données de s'afficher.
+  // Chaque table reste interrogée avec le filtre de l'établissement connecté.
+  const results = await Promise.allSettled(
+    tables.map(table => loadTable(table, schoolId))
+  );
+
+  const loadWarnings = [];
 
   tables.forEach((table, index) => {
-    const rows = results[index] || [];
+    const result = results[index];
+
+    if (result.status !== "fulfilled") {
+      state[table] = [];
+      loadWarnings.push({
+        table,
+        message: result.reason?.message || String(result.reason || "Erreur inconnue")
+      });
+      console.error("DALZON SHULE : chargement impossible pour " + table, result.reason);
+      return;
+    }
+
+    const rows = result.value || [];
+
     if (GLOBAL_DATA_TABLES.has(table)) {
       state[table] = rows;
     } else if (table === "schools") {
       state[table] = rows.filter(row => String(row.id) === String(schoolId));
     } else {
-      // Deuxième vérification côté interface ; la vraie barrière reste le RLS Supabase.
-      state[table] = rows.filter(row => String(row.school_id || "") === String(schoolId));
+      // Ne jamais afficher une ligne non rattachée à l'école connectée.
+      state[table] = rows.filter(row =>
+        row.school_id != null &&
+        String(row.school_id) === String(schoolId)
+      );
     }
   });
 
   applySchoolBranding();
 
+  if (loadWarnings.length) {
+    console.warn(
+      "DALZON SHULE : certaines tables n'ont pas pu être chargées. Les autres données restent disponibles.",
+      loadWarnings
+    );
+  }
+
   console.log(
-    "DALZON SHULE : données de l'établissement chargées",
-    { schoolId, tables: tables.length }
+    "DALZON SHULE : chargement terminé",
+    { schoolId, tables: tables.length, warnings: loadWarnings.length }
   );
 }
 
@@ -1749,23 +1775,8 @@ function applySchoolBranding() {
   document.title = "DALZON SHULE";
   if (!school.id) return;
 
-  const name = school.name || "Établissement scolaire";
-  document.querySelectorAll(".sidebar-brand-title").forEach(node => {
-    node.textContent = name;
-  });
-
-  // Le logo de l'école n'apparaît que dans l'espace connecté, jamais sur l'écran de connexion.
-  document.querySelectorAll(".sidebar-brand img").forEach(img => {
-    if (school.logo) {
-      img.src = school.logo;
-      img.alt = "Logo " + name;
-    }
-  });
-
-  const subtitle = document.querySelector(".sidebar-brand-subtitle");
-  if (subtitle) {
-    subtitle.textContent = [school.city, school.province].filter(Boolean).join(" · ") || "Espace établissement";
-  }
+  // Le logo, le nom et l'icône de DALZON SHULE restent fixes.
+  // L'identité propre de l'école est réservée aux documents et écrans dédiés à son espace.
 
   const validColor = value => /^#[0-9a-f]{6}$/i.test(String(value || "")) ? value : null;
   const primary = validColor(school.primaryColor);
