@@ -11,7 +11,9 @@ Les fichiers de l'application sont dans le dépôt GitHub. Les éléments Supaba
 5. Si `20261105_dalzon_roles_and_rls.sql` n'a jamais été exécutée, l'exécuter ensuite. Si elle a déjà été exécutée, ne pas la relancer.
 6. Exécuter `20261205_school_management_phase1.sql`. Le bloc PostgreSQL DO a été corrigé ; cette migration ajoute les champs des reçus, présences, notes et logos sans supprimer les anciennes données.
 7. Exécuter `20261205_school_identity_access_fix.sql`. Elle ajoute les couleurs de l'école et les droits de lecture/modification de son propre établissement.
-8. Si Supabase affiche une erreur, arrêter et transmettre le message exact avant toute autre modification. Ne pas désactiver RLS.
+8. Exécuter ensuite `20261205_multischool_isolation.sql` uniquement après avoir vérifié que les lignes historiques des tables scolaires possèdent bien un `school_id`. Cette migration ajoute une barrière RLS restrictive à chaque table scolaire et conserve le catalogue national comme référentiel commun.
+9. Si cette migration signale des lignes sans `school_id`, arrêter : ne pas les rattacher au hasard. Il faut d'abord identifier l'établissement propriétaire de ces lignes et les rattacher correctement.
+10. Si Supabase affiche une autre erreur, arrêter et transmettre le message exact avant toute autre modification. Ne pas désactiver RLS.
 
 Les migrations sont additives et préservent les données existantes. Elles doivent être exécutées dans cet ordre pour que les fonctions de sécurité et les policies soient disponibles.
 
