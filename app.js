@@ -1974,6 +1974,8 @@ function renderGrades() {
   const availableSubjects = isTeacher()
     ? filterBySchool(state.subjects).filter(subject => assignment.subjectIds.has(String(subject.id)))
     : filterBySchool(state.subjects);
+  const availableClasses = filterBySchool(state.classes).filter(cls => !isTeacher() || assignment.classIds.has(String(cls.id)));
+  const classOptions = availableClasses.map(cls => '<option value="' + escapeHTML(cls.id) + '">' + escapeHTML(cls.name || cls.class_name || "Classe") + '</option>').join("");
   const subjectOptions = availableSubjects.map(subject =>
     `<option value="${escapeHTML(subject.id)}">${escapeHTML(subject.name || subject.title || "Matière")}</option>`
   ).join("");
@@ -1989,7 +1991,7 @@ function renderGrades() {
           ? "Saisissez directement les points des élèves dans les cours qui vous sont attribués."
           : "L'administration peut saisir et corriger directement les résultats de toutes les classes.")
         : "Consulter les résultats qui vous concernent.",
-      `<button class="btn btn-secondary" type="button" data-open-bulletins><i class="fa-solid fa-file-pdf"></i> Voir les bulletins</button>`
+      `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" type="button" id="export-grades-csv"><i class="fa-solid fa-file-csv"></i> Télécharger les notes</button><button class="btn btn-secondary" type="button" data-open-bulletins><i class="fa-solid fa-file-pdf"></i> Voir les bulletins</button></div>`
     )}
 
     ${canManage ? `
@@ -2000,10 +2002,9 @@ function renderGrades() {
           <form id="grade-form">
             <input type="hidden" id="grade-id" name="grade_id" value="">
             <div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
-              <div>
-                <label class="form-label" for="grade-student">Élève</label>
-                <select class="app-input" id="grade-student" name="student_id" required><option value="">Choisir un élève</option>${studentOptions}</select>
-              </div>
+              <div><label class="form-label" for="grade-class">Classe</label><select class="app-input" id="grade-class" required><option value="">1. Choisir une classe</option>${classOptions}</select></div>
+              <div><label class="form-label" for="grade-student-search">Rechercher l'élève</label><input class="app-input" id="grade-student-search" type="search" placeholder="Nom ou matricule" disabled></div>
+              <div><label class="form-label" for="grade-student">Élève</label><select class="app-input" id="grade-student" name="student_id" required disabled><option value="">2. Choisir un élève</option></select></div>
               <div>
                 <label class="form-label" for="grade-subject">Matière</label>
                 <select class="app-input" id="grade-subject" name="subject_id" required><option value="">Choisir une matière</option>${subjectOptions}</select>
@@ -2053,6 +2054,39 @@ function renderGrades() {
     </div>
   `);
 
+  const classSelect = getElement("grade-class");
+  const studentSelect = getElement("grade-student");
+  const studentSearch = getElement("grade-student-search");
+  const fillGradeStudents = () => {
+    if (!studentSelect) return;
+    const classId = String(classSelect?.value || "");
+    const query = String(studentSearch?.value || "").trim().toLocaleLowerCase("fr");
+    const list = students.filter(student => String(student.class_id) === classId)
+      .filter(student => (getStudentLabel(student) + " " + (student.matricule || "")).toLocaleLowerCase("fr").includes(query));
+    studentSelect.innerHTML = '<option value="">Choisir un élève (' + list.length + ')</option>' +
+      list.map(student => '<option value="' + escapeHTML(student.id) + '">' + escapeHTML(getStudentLabel(student)) + '</option>').join("");
+    studentSelect.disabled = !classId || !list.length;
+    if (studentSearch) studentSearch.disabled = !classId;
+  };
+  classSelect?.addEventListener("change", () => { if (studentSearch) studentSearch.value = ""; fillGradeStudents(); });
+  studentSearch?.addEventListener("input", fillGradeStudents);
+
+  getElement("export-grades-csv")?.addEventListener("click", () => {
+    const rows = getVisibleGrades();
+    const header = ["Eleve","Matricule","Classe","Matiere","Note","Max","Coefficient","Periode","Type","Date","Annee scolaire"];
+    const lines = rows.map(grade => {
+      const student = state.students.find(item => String(item.id) === String(grade.student_id)) || {};
+      const cls = state.classes.find(item => String(item.id) === String(student.class_id)) || {};
+      return [getStudentLabel(student),student.matricule || "",cls.name || cls.class_name || "",getSubjectLabel(grade.subject_id),grade.score ?? grade.note ?? "",grade.max_score ?? "",grade.coefficient ?? "",grade.period_number ?? "",grade.evaluation_type ?? "",grade.date ?? "",grade.academic_year ?? ""];
+    });
+    const csv = [header,...lines].map(row => row.map(value => '"' + String(value ?? "").replace(/"/g,'""') + '"').join(";")).join("\n");
+    const blob = new Blob(["\uFEFF" + csv], {type:"text/csv;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "dalzon-shule-notes-" + new Date().toISOString().slice(0,10) + ".csv";
+    document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  });
+
   const form = getElement("grade-form");
   if (form) form.addEventListener("submit", async event => {
     event.preventDefault();
@@ -2064,7 +2098,6 @@ function renderGrades() {
       if (!grade) return;
       const fields = {
         "grade-id": grade.id,
-        "grade-student": grade.student_id,
         "grade-subject": grade.subject_id,
         "grade-score": grade.score ?? grade.note ?? "",
         "grade-coefficient": grade.coefficient ?? 1,
@@ -2077,6 +2110,12 @@ function renderGrades() {
         const field = getElement(id);
         if (field) field.value = value;
       });
+      const studentRecord = students.find(item => String(item.id) === String(grade.student_id));
+      if (classSelect && studentRecord) {
+        classSelect.value = String(studentRecord.class_id || "");
+        fillGradeStudents();
+        if (studentSelect) studentSelect.value = String(grade.student_id);
+      }
       const submit = getElement("grade-submit");
       if (submit) submit.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Enregistrer la correction';
       getElement("grade-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
