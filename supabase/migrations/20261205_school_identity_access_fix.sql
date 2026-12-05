@@ -1,3 +1,41 @@
+-- Garantit que les fonctions de contexte existent même si la migration rôles a été appliquée séparément.
+CREATE OR REPLACE FUNCTION public.dalzon_my_role()
+RETURNS text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT CASE lower(trim(coalesce(p.role, '')))
+    WHEN 'secretary' THEN 'secretariat'
+    WHEN 'secretaire' THEN 'secretariat'
+    WHEN 'finance' THEN 'gestion'
+    WHEN 'comptabilite' THEN 'gestion'
+    ELSE lower(trim(coalesce(p.role, '')))
+  END
+  FROM public.profiles p
+  WHERE p.id = auth.uid()
+  LIMIT 1;
+$$;
+
+CREATE OR REPLACE FUNCTION public.dalzon_my_school_id()
+RETURNS text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT p.school_id::text
+  FROM public.profiles p
+  WHERE p.id = auth.uid()
+  LIMIT 1;
+$$;
+
+REVOKE ALL ON FUNCTION public.dalzon_my_role() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.dalzon_my_school_id() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.dalzon_my_role() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.dalzon_my_school_id() TO authenticated;
+
 -- DALZON SHULE — identity établissement et accès aux paramètres
 -- Migration additive : ne supprime et ne remplace aucune donnée existante.
 
