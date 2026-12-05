@@ -1,4 +1,4 @@
-const CACHE_NAME = "dalzon-shule-app-v2";
+const CACHE_NAME = "dalzon-shule-app-v3";
 const APP_SHELL = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", event => {
