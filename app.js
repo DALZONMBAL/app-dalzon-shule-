@@ -363,16 +363,30 @@ async function loadCurrentUser() {
    CHARGEMENT DES DONNÉES
    ========================================================= */
 
-async function loadTable(tableName) {
+const GLOBAL_DATA_TABLES = new Set([
+  "national_program_subjects"
+]);
+
+async function loadTable(tableName, schoolId) {
   const supabase = getSupabase();
   const pageSize = 1000;
   const allRows = [];
 
   try {
     for (let from = 0; ; from += pageSize) {
-      const { data, error } = await supabase
+      let query = supabase
         .from(tableName)
-        .select("*")
+        .select("*");
+
+      // Les établissements sont recherchés par leur propre identifiant.
+      if (tableName === "schools") {
+        query = query.eq("id", schoolId);
+      } else if (!GLOBAL_DATA_TABLES.has(tableName)) {
+        // Toutes les données opérationnelles sont toujours bornées à l'école connectée.
+        query = query.eq("school_id", schoolId);
+      }
+
+      const { data, error } = await query
         .range(from, from + pageSize - 1);
 
       if (error) throw error;
@@ -386,11 +400,19 @@ async function loadTable(tableName) {
     return allRows;
   } catch (error) {
     console.error(`Erreur chargement paginé ${tableName}:`, error);
-    return [];
+    throw error;
   }
 }
 
 async function loadData() {
+  const schoolId = getCurrentSchoolId();
+
+  // Échec fermé : aucun chargement de données si le compte n'est pas rattaché à une école.
+  if (!schoolId) {
+    Object.keys(state).forEach(key => { state[key] = []; });
+    throw new Error("Ce compte n'est associé à aucun établissement. Contactez l'administrateur de votre école.");
+  }
+
   const tables = [
     "schools",
     "profiles",
@@ -413,21 +435,26 @@ async function loadData() {
 
   const results =
     await Promise.all(
-      tables.map(loadTable)
+      tables.map(table => loadTable(table, schoolId))
     );
 
-  tables.forEach(
-    (table, index) => {
-      state[table] =
-        results[index] || [];
+  tables.forEach((table, index) => {
+    const rows = results[index] || [];
+    if (GLOBAL_DATA_TABLES.has(table)) {
+      state[table] = rows;
+    } else if (table === "schools") {
+      state[table] = rows.filter(row => String(row.id) === String(schoolId));
+    } else {
+      // Deuxième vérification côté interface ; la vraie barrière reste le RLS Supabase.
+      state[table] = rows.filter(row => String(row.school_id || "") === String(schoolId));
     }
-  );
+  });
 
   applySchoolBranding();
 
   console.log(
-    "DALZON SHULE : données chargées",
-    state
+    "DALZON SHULE : données de l'établissement chargées",
+    { schoolId, tables: tables.length }
   );
 }
 
@@ -436,17 +463,12 @@ async function loadData() {
    ========================================================= */
 
 function filterBySchool(rows) {
-  const schoolId =
-    getCurrentSchoolId();
-
-  if (!schoolId) {
-    return rows || [];
-  }
+  const schoolId = getCurrentSchoolId();
+  if (!schoolId) return [];
 
   return (rows || []).filter(
-    row =>
-      !row.school_id ||
-      row.school_id === schoolId
+    row => row.school_id != null &&
+      String(row.school_id) === String(schoolId)
   );
 }
 
@@ -1721,24 +1743,42 @@ function getSchoolBranding(schoolIdOverride = null) {
 
 function applySchoolBranding() {
   const school = getSchoolBranding();
+  const appScreen = getElement("app-screen");
+
+  // L'identité officielle de DALZON SHULE reste fixe sur la connexion et l'icône installée.
+  document.title = "DALZON SHULE";
   if (!school.id) return;
+
   const name = school.name || "Établissement scolaire";
-  document.title = name + " — Gestion scolaire";
-  document.querySelectorAll(".login-title, .sidebar-brand-title").forEach(node => { node.textContent = name; });
-  document.querySelectorAll(".login-logo, .sidebar-brand img").forEach(img => {
-    if (school.logo) { img.src = school.logo; img.alt = "Logo " + name; }
+  document.querySelectorAll(".sidebar-brand-title").forEach(node => {
+    node.textContent = name;
   });
+
+  // Le logo de l'école n'apparaît que dans l'espace connecté, jamais sur l'écran de connexion.
+  document.querySelectorAll(".sidebar-brand img").forEach(img => {
+    if (school.logo) {
+      img.src = school.logo;
+      img.alt = "Logo " + name;
+    }
+  });
+
   const subtitle = document.querySelector(".sidebar-brand-subtitle");
-  if (subtitle) subtitle.textContent = [school.city, school.province].filter(Boolean).join(" · ") || "Gestion scolaire";
+  if (subtitle) {
+    subtitle.textContent = [school.city, school.province].filter(Boolean).join(" · ") || "Espace établissement";
+  }
+
   const validColor = value => /^#[0-9a-f]{6}$/i.test(String(value || "")) ? value : null;
   const primary = validColor(school.primaryColor);
   const secondary = validColor(school.secondaryColor);
-  if (primary) {
-    document.documentElement.style.setProperty("--blue", primary);
-    document.documentElement.style.setProperty("--blue-soft", primary + "22");
+
+  // Les couleurs sont limitées à l'application connectée, pas à l'écran de connexion.
+  if (appScreen && primary) {
+    appScreen.style.setProperty("--blue", primary);
+    appScreen.style.setProperty("--blue-soft", primary + "22");
   }
-  if (secondary) document.documentElement.style.setProperty("--green", secondary);
-  document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(link => { if (school.logo) link.href = school.logo; });
+  if (appScreen && secondary) {
+    appScreen.style.setProperty("--green", secondary);
+  }
 }
 
 function downloadJson(filename, value) {
@@ -1778,7 +1818,7 @@ function exportSchoolData() {
       bulletin_class_subjects: filterBySchool(state.bulletin_class_subjects),
       bulletin_school_settings: filterBySchool(state.bulletin_school_settings),
       bulletin_student_assessments: filterBySchool(state.bulletin_student_assessments),
-      national_program_subjects: filterBySchool(state.national_program_subjects)
+      national_program_subjects: state.national_program_subjects
     }
   };
   downloadJson("dalzon-shule-donnees-ecole-" + new Date().toISOString().slice(0,10) + ".json", payload);
