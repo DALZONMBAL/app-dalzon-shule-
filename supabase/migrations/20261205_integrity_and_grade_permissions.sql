@@ -180,6 +180,17 @@ WITH CHECK (
     WHERE s.id = attendance.student_id
       AND s.school_id::text = public.dalzon_my_school_id()
       AND (
+        attendance.class_id IS NULL
+        OR (
+          attendance.class_id = s.class_id
+          AND EXISTS (
+            SELECT 1 FROM public.classes c
+            WHERE c.id = attendance.class_id
+              AND c.school_id::text = s.school_id::text
+          )
+        )
+      )
+      AND (
         public.dalzon_my_role() <> 'teacher'
         OR EXISTS (
           SELECT 1
@@ -393,6 +404,11 @@ WITH CHECK (
     SELECT 1 FROM public.students s
     WHERE s.id = grades.student_id
       AND s.school_id::text = public.dalzon_my_school_id()
+      AND EXISTS (
+        SELECT 1 FROM public.subjects su
+        WHERE su.id = grades.subject_id
+          AND su.school_id::text = s.school_id::text
+      )
       AND (
         public.dalzon_my_role() IN ('admin','direction')
         OR (
