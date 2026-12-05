@@ -1305,6 +1305,55 @@
 
     }
 
+  
+    /* Navigation et interfaces adaptatives */
+    .sidebar { display:flex; flex-direction:column; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+    .sidebar-navigation { flex:1; padding:10px 14px 18px; }
+    .nav-section { margin:8px 0 20px; }
+    .nav-section-title { padding:9px 12px; color:var(--muted); font-size:10px; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }
+    .nav-link { width:100%; min-height:44px; display:flex; align-items:center; gap:13px; margin:3px 0; padding:10px 12px; border:1px solid transparent; border-radius:12px; background:transparent; color:var(--muted); text-align:left; font-size:13px; font-weight:600; transition:.18s ease; }
+    .nav-link i { width:18px; color:#6eaaff; text-align:center; font-size:15px; }
+    .nav-link:hover,.nav-link:focus-visible { outline:none; color:var(--text); background:rgba(37,137,255,.09); border-color:rgba(37,137,255,.18); }
+    .nav-link.active { color:#fff; background:linear-gradient(100deg,rgba(37,137,255,.2),rgba(37,137,255,.07)); border-color:rgba(37,137,255,.22); }
+    .nav-link.active i { color:#4b9cff; }
+    .sidebar-bottom { display:flex; flex-direction:column; gap:4px; margin:10px 18px 18px; padding:14px; border-top:1px solid var(--border); color:var(--muted); font-size:11px; }
+    .sidebar-bottom span { color:var(--text); font-weight:800; letter-spacing:.08em; }
+    .mobile-menu { display:none; flex:0 0 42px; width:42px; height:42px; align-items:center; justify-content:center; border:1px solid var(--border-light); border-radius:12px; background:rgba(37,137,255,.1); color:var(--text); font-size:18px; }
+    .sidebar-backdrop { display:none; }
+    .stat-card-button { position:relative; width:100%; display:flex; flex-direction:column; align-items:flex-start; gap:0; color:inherit; text-align:left; cursor:pointer; transition:transform .18s ease,border-color .18s ease,background .18s ease; }
+    .stat-card-button:hover,.stat-card-button:focus-visible { outline:none; transform:translateY(-3px); border-color:rgba(37,137,255,.42); background-color:rgba(37,137,255,.045); }
+    .stat-card-button::after { content:"Ouvrir"; position:absolute; right:17px; bottom:16px; color:#6eaaff; font-size:11px; font-weight:700; opacity:0; transition:opacity .18s ease; }
+    .stat-card-button:hover::after,.stat-card-button:focus-visible::after { opacity:1; }
+    .stat-card-button:disabled,.stat-card-disabled { cursor:default; opacity:.72; }
+    @media (min-width:901px) { .sidebar { transform:translateX(0); } .main-area { min-width:0; } .mobile-menu { display:none!important; } }
+    @media (max-width:900px) {
+      .sidebar { position:fixed; inset:0 auto 0 0; z-index:120; width:min(290px,86vw); height:100dvh; background:#081321; border-right:1px solid var(--border-light); box-shadow:20px 0 60px rgba(0,0,0,.4); transform:translateX(-105%); transition:transform .24s ease; }
+      .sidebar.open { transform:translateX(0); }
+      .sidebar-backdrop { position:fixed; inset:0; z-index:110; display:block; background:rgba(0,0,0,.58); opacity:0; pointer-events:none; transition:opacity .2s ease; }
+      .sidebar-backdrop.open { opacity:1; pointer-events:auto; }
+      .mobile-menu { display:inline-flex; }
+      .topbar { justify-content:space-between; gap:12px; padding:0 16px; }
+      .topbar > div:first-child { min-width:0; }
+      .topbar-title { display:block!important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:16px; }
+      .content { padding:20px; }
+    }
+    @media (max-width:650px) {
+      .topbar { height:64px; }
+      .topbar-user-info { display:none; }
+      .content { padding:18px 15px calc(24px + env(safe-area-inset-bottom)); }
+      .page-header { align-items:stretch; }
+      .page-header > div:last-child { width:100%; }
+      .page-header > div:last-child .btn { width:100%; justify-content:center; }
+      .cards-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; }
+      .stat-card { min-height:165px; padding:16px; }
+      .stat-card .stat-value { font-size:29px; }
+      .stat-card .stat-label { font-size:12px; }
+      .stat-card-button::after { content:"Voir"; right:12px; bottom:12px; opacity:.85; }
+      .table-container { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+      table { min-width:560px; }
+    }
+    @media (max-width:390px) { .cards-grid { grid-template-columns:1fr; } .stat-card { min-height:145px; } .topbar-title { font-size:14px; } }
+
   </style>
 
 </head>
@@ -1438,6 +1487,8 @@
   <section id="app-screen">
 
 
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
     <!-- ===================================================
          SIDEBAR
     ==================================================== -->
@@ -1471,84 +1522,36 @@
       </div>
 
 
-      <!-- PRINCIPAL -->
-
-      <div class="nav-section">
-
-        <div class="nav-section-title">
-          Principal
+      <nav class="sidebar-navigation" aria-label="Navigation principale">
+        <div class="nav-section">
+          <div class="nav-section-title">Principal</div>
+          <button type="button" class="nav-link" data-route="dashboard"><i class="fa-solid fa-gauge-high"></i><span>Tableau de bord</span></button>
+          <button type="button" class="nav-link" data-route="students"><i class="fa-solid fa-users"></i><span>Élèves</span></button>
+          <button type="button" class="nav-link" data-route="teachers"><i class="fa-solid fa-chalkboard-user"></i><span>Enseignants</span></button>
+          <button type="button" class="nav-link" data-route="classes"><i class="fa-solid fa-school"></i><span>Classes</span></button>
+          <button type="button" class="nav-link" data-route="subjects"><i class="fa-solid fa-book"></i><span>Matières</span></button>
         </div>
-
-
-        
-
-
-        
-
-        
-
-
-        
-
-
-        
-
-
-        
-
-
-        
-
-      </div>
-
-
-      <!-- ADMINISTRATION -->
-
-      <div class="nav-section">
-
-        <div class="nav-section-title">
-          Administration
+        <div class="nav-section">
+          <div class="nav-section-title">Scolarité</div>
+          <button type="button" class="nav-link" data-route="courses"><i class="fa-solid fa-book-open"></i><span>Cours</span></button>
+          <button type="button" class="nav-link" data-route="grades"><i class="fa-solid fa-chart-line"></i><span>Notes</span></button>
+          <button type="button" class="nav-link" data-route="bulletins"><i class="fa-solid fa-file-lines"></i><span>Bulletins</span></button>
+          <button type="button" class="nav-link" data-route="attendance"><i class="fa-solid fa-calendar-check"></i><span>Présences</span></button>
+          <button type="button" class="nav-link" data-route="documents"><i class="fa-solid fa-folder-open"></i><span>Documents</span></button>
+          <button type="button" class="nav-link" data-route="calendar"><i class="fa-solid fa-calendar-days"></i><span>Calendrier</span></button>
         </div>
-
-
-        
-
-
-        
-
-
-        
-
-
-        
-
-
-        
-
-        
-
-      </div>
-
-
-      <!-- COMPTE -->
-
-      <div class="nav-section">
-
-        <div class="nav-section-title">
-          Compte
+        <div class="nav-section">
+          <div class="nav-section-title">Administration</div>
+          <button type="button" class="nav-link" data-route="users"><i class="fa-solid fa-user-gear"></i><span>Comptes utilisateurs</span></button>
+          <button type="button" class="nav-link" data-route="payments"><i class="fa-solid fa-wallet"></i><span>Paiements</span></button>
         </div>
-
-
-        
-
-      </div>
-
-
-      <div class="sidebar-bottom">
-
-        
-
-      </div>
+        <div class="nav-section">
+          <div class="nav-section-title">Compte</div>
+          <button type="button" class="nav-link" data-route="profile"><i class="fa-solid fa-circle-user"></i><span>Mon profil</span></button>
+          <button type="button" class="nav-link" data-action="logout"><i class="fa-solid fa-right-from-bracket"></i><span>Déconnexion</span></button>
+        </div>
+      </nav>
+      <div class="sidebar-bottom"><span>DALZON SHULE</span><small>Connecter l'École à la Maison</small></div>
 
     </aside>
 
@@ -1573,6 +1576,10 @@
 
           
 
+
+          <button type="button" id="mobile-menu" class="mobile-menu" aria-label="Ouvrir le menu" aria-controls="sidebar" aria-expanded="false">
+            <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+          </button>
 
           <div
             id="topbar-title"
