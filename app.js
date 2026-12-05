@@ -1990,10 +1990,51 @@ function renderBulletins() {
   const flag='<svg class="bulletin-flag" viewBox="0 0 160 105" role="img" aria-label="Drapeau de la RDC"><rect width="160" height="105" fill="#007fff"/><path d="M-10 96L145 -5L170 14L15 115Z" fill="#f7d618"/><path d="M-5 102L151 0L164 13L8 115Z" fill="#ce1021"/><path d="M25 7L30 19L43 19L33 27L37 40L25 32L13 40L17 27L7 19L20 19Z" fill="#f7d618"/></svg>';
   const seal='<svg class="bulletin-seal" viewBox="0 0 120 120" role="img" aria-label="Emblème institutionnel"><circle cx="60" cy="60" r="56" fill="#fff" stroke="#253d7b" stroke-width="3"/><circle cx="60" cy="60" r="47" fill="#f7f2df" stroke="#c69c32" stroke-width="2"/><path d="M60 22L87 38L81 77L60 98L39 77L33 38Z" fill="#164a91" stroke="#d4ad3d" stroke-width="2"/><path d="M60 34L71 50L60 64L49 50Z" fill="#f2c53c"/><path d="M40 73Q60 61 80 73L75 84L45 84Z" fill="#fff"/><text x="60" y="13" text-anchor="middle" font-size="6" fill="#253d7b">RÉPUBLIQUE DÉMOCRATIQUE</text><text x="60" y="112" text-anchor="middle" font-size="7" fill="#253d7b">DU CONGO</text></svg>';
   const subjectsFor=classId=>{
-    const configured=state.bulletin_class_subjects.filter(x=>String(x.class_id)===String(classId)).sort((a,b)=>Number(a.display_order||0)-Number(b.display_order||0));
+    const configured=state.bulletin_class_subjects
+      .filter(x=>String(x.class_id)===String(classId))
+      .sort((a,b)=>Number(a.display_order||0)-Number(b.display_order||0));
     if(configured.length)return configured;
-    const ids=new Set(filterBySchool(state.courses).filter(x=>String(x.class_id)===String(classId)).map(x=>String(x.subject_id)));
-    return filterBySchool(state.subjects).filter(x=>ids.has(String(x.id))||String(x.class_id||"")===String(classId)).map((x,i)=>({id:"auto-"+x.id,subject_id:x.id,subject_name:x.name||x.title||"Matière",domain_name:x.domain_name||x.category||"BRANCHES",subdomain_name:x.subdomain_name||"",display_order:i,max_work_s1:30,max_exam_s1:60,max_work_s2:30,max_exam_s2:60}));
+
+    const cls=classes.find(item=>String(item.id)===String(classId))||{};
+    const norm=value=>String(value||"").trim().toLocaleLowerCase("fr");
+    const catalog=state.national_program_subjects.filter(item=>
+      norm(item.education_level)===norm(cls.education_level) &&
+      norm(item.grade_level)===norm(cls.grade_level) &&
+      (!norm(item.section)||norm(item.section)===norm(cls.section)) &&
+      (!norm(item.option_name)||norm(item.option_name)===norm(cls.option_name)) &&
+      (!norm(cls.curriculum_version)||!norm(item.curriculum_version)||norm(item.curriculum_version)===norm(cls.curriculum_version)) &&
+      item.active!==false
+    ).sort((a,b)=>Number(a.display_order||0)-Number(b.display_order||0));
+    if(catalog.length)return catalog.map((item,index)=>({
+      id:"catalog-"+item.id,
+      subject_id:item.subject_id||null,
+      subject_name:item.subject_name,
+      domain_name:item.domain_name||"BRANCHES",
+      subdomain_name:item.subdomain_name||"",
+      display_order:item.display_order??index,
+      max_work_s1:Number(item.max_work_s1||0),
+      max_exam_s1:Number(item.max_exam_s1||0),
+      max_work_s2:Number(item.max_work_s2||0),
+      max_exam_s2:Number(item.max_exam_s2||0)
+    }));
+
+    const ids=new Set(filterBySchool(state.courses)
+      .filter(course=>String(course.class_id)===String(classId))
+      .map(course=>String(course.subject_id)));
+    return filterBySchool(state.subjects)
+      .filter(subject=>ids.has(String(subject.id))||String(subject.class_id||"")===String(classId))
+      .map((subject,index)=>({
+        id:"auto-"+subject.id,
+        subject_id:subject.id,
+        subject_name:subject.name||subject.title||"Matière",
+        domain_name:subject.domain_name||subject.category||"BRANCHES",
+        subdomain_name:subject.subdomain_name||"",
+        display_order:index,
+        max_work_s1:Number(subject.max_work_s1||0),
+        max_exam_s1:Number(subject.max_exam_s1||0),
+        max_work_s2:Number(subject.max_work_s2||0),
+        max_exam_s2:Number(subject.max_exam_s2||0)
+      }));
   };
   const fmt=v=>Number(v||0).toLocaleString("fr-FR",{maximumFractionDigits:2});
   const makePaper=(student,cls,academicYear,subjects)=>{
@@ -2038,7 +2079,7 @@ function renderBulletins() {
     const birth=student.birth_date?formatDate(student.birth_date):"";
     const gender=String(student.gender||"").toLowerCase(),sex=gender==="m"||gender==="masculin"?"M":gender==="f"||gender==="féminin"||gender==="feminin"?"F":student.gender||"";
     const schoolName=school.name||school.school_name||"",sealImage=bulletinMeta.ministry_emblem_url?'<img class="bulletin-seal" src="'+escapeHTML(bulletinMeta.ministry_emblem_url)+'" alt="Emblème officiel du ministère">':seal,schoolSeal=bulletinMeta.seal_url?'<img src="'+escapeHTML(bulletinMeta.seal_url)+'" alt="Sceau de l’école" style="max-width:75px;max-height:42px;vertical-align:middle">':"Sceau de l’Ecole";
-    return '<section class="bulletin-paper"><header class="bulletin-head"><div>'+flag+'</div><div class="bulletin-ministry"><strong>REPUBLIQUE DEMOCRATIQUE DU CONGO</strong><br>MINISTERE DE L’EDUCATION NATIONALE<br>ET NOUVELLE CITOYENNETE</div><div>'+sealImage+'</div></header>'+
+    return '<section class="bulletin-paper"><header class="bulletin-head"><div>'+flag+'</div><div class="bulletin-ministry"><strong>REPUBLIQUE DEMOCRATIQUE DU CONGO</strong><br>MINISTERE DE L’ENSEIGNEMENT PRIMAIRE, SECONDAIRE<br>ET PROFESSIONNEL</div><div>'+sealImage+'</div></header>'+
       '<div class="bulletin-id"><b>N° ID.</b><span>'+escapeHTML(student.matricule||"")+'</span></div><div class="bulletin-province"><b>PROVINCE EDUCATIONNELLE :</b> '+escapeHTML(bulletinMeta.province_educationnelle)+'</div>'+
       '<div class="bulletin-ident"><div><p><b>VILLE :</b> '+escapeHTML(bulletinMeta.city)+'</p><p><b>COMMUNE /TER (1) :</b> '+escapeHTML(bulletinMeta.commune)+'</p><p><b>ECOLE :</b> '+escapeHTML(schoolName)+'</p><p><b>CODE :</b> '+escapeHTML(bulletinMeta.school_code)+'</p></div><div><p><b>ELEVE :</b> '+escapeHTML(getStudentLabel(student))+' <b>SEXE :</b> '+escapeHTML(sex)+'</p><p><b>NE (E) A :</b> '+escapeHTML(student.birth_place||"")+' <b>LE</b> '+escapeHTML(birth)+'</p><p><b>CLASSE :</b> '+escapeHTML(cls.name||cls.class_name||"")+'</p><p><b>N° PERM.</b> '+escapeHTML(student.permanent_number||"")+'</p></div></div>'+
       '<div class="bulletin-title"><span>BULLETIN DE '+escapeHTML(cls.name||cls.class_name||"")+'</span><span>ANNEE SCOLAIRE '+escapeHTML(academicYear)+'</span></div>'+
