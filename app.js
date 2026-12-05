@@ -3387,6 +3387,8 @@ function getVisiblePayments() {
 function renderPayments() {
   const payments = getVisiblePayments();
   const students = getVisibleStudents();
+  const classes = filterBySchool(state.classes);
+  const classOptions = classes.map(cls => '<option value="'+escapeHTML(cls.id)+'">'+escapeHTML(cls.name||cls.class_name||"Classe")+'</option>').join("");
   const canManage = canManagePayments();
 
   setContent(`
@@ -3397,7 +3399,9 @@ function renderPayments() {
         ${students.length ? `
           <form id="payment-form">
             <div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
-              <div><label class="form-label" for="payment-student">Élève</label><select class="app-input" id="payment-student" name="student_id" required><option value="">Choisir un élève</option>${students.map(student => `<option value="${escapeHTML(student.id)}">${escapeHTML(getStudentLabel(student))}</option>`).join("")}</select></div>
+              <div><label class="form-label" for="payment-class">Classe</label><select class="app-input" id="payment-class" required><option value="">Choisir une classe</option>${classOptions}</select></div>
+              <div><label class="form-label" for="payment-student-search">Rechercher l’élève</label><input class="app-input" id="payment-student-search" type="search" placeholder="Nom, prénom ou matricule" disabled></div>
+              <div><label class="form-label" for="payment-student">Élève</label><select class="app-input" id="payment-student" name="student_id" required disabled><option value="">Choisir d’abord une classe</option></select></div>
               <div><label class="form-label" for="payment-amount">Montant</label><input class="app-input" id="payment-amount" name="amount" type="number" min="0.01" step="0.01" required></div>
               <div><label class="form-label" for="payment-currency">Devise</label><select class="app-input" id="payment-currency" name="currency"><option value="USD">USD</option><option value="CDF">CDF</option></select></div>
               <div><label class="form-label" for="payment-status">Statut</label><select class="app-input" id="payment-status" name="status"><option value="paid">Payé</option><option value="pending">En attente</option><option value="partial">Partiel</option></select></div>
@@ -3423,6 +3427,26 @@ function renderPayments() {
       ` : emptyState("fa-solid fa-wallet","Aucun paiement","Les paiements autorisés pour votre compte apparaîtront ici.")}
     </div>
   `);
+
+  const classSelect = getElement("payment-class");
+  const studentSelect = getElement("payment-student");
+  const studentSearch = getElement("payment-student-search");
+  const fillPaymentStudents = () => {
+    if (!studentSelect) return;
+    const classId = String(classSelect?.value || "");
+    const query = String(studentSearch?.value || "").trim().toLocaleLowerCase("fr");
+    const list = students.filter(student => String(student.class_id) === classId)
+      .filter(student => (getStudentLabel(student) + " " + (student.matricule || "")).toLocaleLowerCase("fr").includes(query));
+    studentSelect.innerHTML = '<option value="">Choisir un élève (' + list.length + ')</option>' +
+      list.map(student => '<option value="' + escapeHTML(student.id) + '">' + escapeHTML(getStudentLabel(student)) + (student.matricule ? ' — ' + escapeHTML(student.matricule) : "") + '</option>').join("");
+    studentSelect.disabled = !classId || !list.length;
+    if (studentSearch) studentSearch.disabled = !classId;
+  };
+  classSelect?.addEventListener("change", () => {
+    if (studentSearch) studentSearch.value = "";
+    fillPaymentStudents();
+  });
+  studentSearch?.addEventListener("input", fillPaymentStudents);
 
   const form = getElement("payment-form");
   if (form) form.addEventListener("submit", async event => {
