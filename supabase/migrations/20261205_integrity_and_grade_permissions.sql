@@ -51,6 +51,21 @@ USING (
 WITH CHECK (
   school_id::text = public.dalzon_my_school_id()
   AND public.dalzon_my_role() IN ('admin','direction','secretariat')
+  AND EXISTS (
+    SELECT 1 FROM public.classes c
+    WHERE c.id = teacher_class_subjects.class_id
+      AND c.school_id::text = teacher_class_subjects.school_id::text
+  )
+  AND EXISTS (
+    SELECT 1 FROM public.teachers t
+    WHERE t.id = teacher_class_subjects.teacher_id
+      AND t.school_id::text = teacher_class_subjects.school_id::text
+  )
+  AND EXISTS (
+    SELECT 1 FROM public.subjects s
+    WHERE s.id = teacher_class_subjects.subject_id
+      AND s.school_id::text = teacher_class_subjects.school_id::text
+  )
 );
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.teacher_class_subjects TO authenticated;
@@ -87,6 +102,14 @@ ON public.classes FOR INSERT TO authenticated
 WITH CHECK (
   public.dalzon_my_role() IN ('admin','direction','secretariat')
   AND school_id::text = public.dalzon_my_school_id()
+  AND (
+    teacher_id IS NULL
+    OR EXISTS (
+      SELECT 1 FROM public.teachers t
+      WHERE t.id = classes.teacher_id
+        AND t.school_id::text = classes.school_id::text
+    )
+  )
 );
 
 DROP POLICY IF EXISTS dalzon_classes_update ON public.classes;
@@ -99,6 +122,14 @@ USING (
 WITH CHECK (
   public.dalzon_my_role() IN ('admin','direction','secretariat')
   AND school_id::text = public.dalzon_my_school_id()
+  AND (
+    teacher_id IS NULL
+    OR EXISTS (
+      SELECT 1 FROM public.teachers t
+      WHERE t.id = classes.teacher_id
+        AND t.school_id::text = classes.school_id::text
+    )
+  )
 );
 
 DROP POLICY IF EXISTS dalzon_classes_delete ON public.classes;
@@ -173,6 +204,43 @@ BEGIN
   END IF;
 END $;
 
+
+-- Student records must reference a class in the same school.
+DROP POLICY IF EXISTS dalzon_students_insert ON public.students;
+CREATE POLICY dalzon_students_insert
+ON public.students FOR INSERT TO authenticated
+WITH CHECK (
+  public.dalzon_my_role() IN ('admin','direction','secretariat')
+  AND school_id::text = public.dalzon_my_school_id()
+  AND (
+    class_id IS NULL
+    OR EXISTS (
+      SELECT 1 FROM public.classes c
+      WHERE c.id = students.class_id
+        AND c.school_id::text = students.school_id::text
+    )
+  )
+);
+
+DROP POLICY IF EXISTS dalzon_students_update ON public.students;
+CREATE POLICY dalzon_students_update
+ON public.students FOR UPDATE TO authenticated
+USING (
+  public.dalzon_my_role() IN ('admin','direction','secretariat')
+  AND school_id::text = public.dalzon_my_school_id()
+)
+WITH CHECK (
+  public.dalzon_my_role() IN ('admin','direction','secretariat')
+  AND school_id::text = public.dalzon_my_school_id()
+  AND (
+    class_id IS NULL
+    OR EXISTS (
+      SELECT 1 FROM public.classes c
+      WHERE c.id = students.class_id
+        AND c.school_id::text = students.school_id::text
+    )
+  )
+);
 
 -- Students: teacher visibility follows explicit class/subject assignments,
 -- while retaining the legacy classes.teacher_id assignment.
@@ -258,6 +326,11 @@ WITH CHECK (
     SELECT 1 FROM public.students s
     WHERE s.id = grades.student_id
       AND s.school_id::text = public.dalzon_my_school_id()
+      AND EXISTS (
+        SELECT 1 FROM public.subjects su
+        WHERE su.id = grades.subject_id
+          AND su.school_id::text = s.school_id::text
+      )
       AND (
         public.dalzon_my_role() IN ('admin','direction')
         OR (
@@ -293,6 +366,11 @@ USING (
     SELECT 1 FROM public.students s
     WHERE s.id = grades.student_id
       AND s.school_id::text = public.dalzon_my_school_id()
+      AND EXISTS (
+        SELECT 1 FROM public.subjects su
+        WHERE su.id = grades.subject_id
+          AND su.school_id::text = s.school_id::text
+      )
       AND (
         public.dalzon_my_role() IN ('admin','direction')
         OR (
