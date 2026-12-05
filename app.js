@@ -423,6 +423,8 @@ async function loadData() {
     }
   );
 
+  applySchoolBranding();
+
   console.log(
     "DALZON SHULE : données chargées",
     state
@@ -1698,8 +1700,8 @@ async function deleteStudent(
    DOSSIERS, DOCUMENTS ET IDENTITÉ DE L'ÉTABLISSEMENT
    ========================================================= */
 
-function getSchoolBranding() {
-  const schoolId = getCurrentSchoolId();
+function getSchoolBranding(schoolIdOverride = null) {
+  const schoolId = schoolIdOverride || getCurrentSchoolId();
   const school = state.schools.find(item => String(item.id) === String(schoolId)) || {};
   return {
     id: school.id || schoolId,
@@ -1711,8 +1713,32 @@ function getSchoolBranding() {
     phone: school.phone || "",
     email: school.email || "",
     schoolCode: school.school_code || "",
+    primaryColor: school.primary_color || "#2589ff",
+    secondaryColor: school.secondary_color || "#24d18b",
     academicYear: school.current_academic_year || getCurrentAcademicYear()
   };
+}
+
+function applySchoolBranding() {
+  const school = getSchoolBranding();
+  if (!school.id) return;
+  const name = school.name || "Établissement scolaire";
+  document.title = name + " — Gestion scolaire";
+  document.querySelectorAll(".login-title, .sidebar-brand-title").forEach(node => { node.textContent = name; });
+  document.querySelectorAll(".login-logo, .sidebar-brand img").forEach(img => {
+    if (school.logo) { img.src = school.logo; img.alt = "Logo " + name; }
+  });
+  const subtitle = document.querySelector(".sidebar-brand-subtitle");
+  if (subtitle) subtitle.textContent = [school.city, school.province].filter(Boolean).join(" · ") || "Gestion scolaire";
+  const validColor = value => /^#[0-9a-f]{6}$/i.test(String(value || "")) ? value : null;
+  const primary = validColor(school.primaryColor);
+  const secondary = validColor(school.secondaryColor);
+  if (primary) {
+    document.documentElement.style.setProperty("--blue", primary);
+    document.documentElement.style.setProperty("--blue-soft", primary + "22");
+  }
+  if (secondary) document.documentElement.style.setProperty("--green", secondary);
+  document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(link => { if (school.logo) link.href = school.logo; });
 }
 
 function downloadJson(filename, value) {
@@ -1841,8 +1867,8 @@ function printPaymentReceipt(paymentId) {
   if (!payment) return;
   const student = getVisibleStudents().find(item => String(item.id) === String(payment.student_id)) || {};
   const cls = state.classes.find(item => String(item.id) === String(student.class_id)) || {};
-  const school = getSchoolBranding();
-  const logo = school.logo ? '<img src="' + escapeHTML(school.logo) + '" alt="Logo">' : "";
+  const school = getSchoolBranding(payment.school_id || student.school_id || null);
+  const logo = school.logo ? '<img src="' + escapeHTML(school.logo) + '" alt="Logo ' + escapeHTML(school.name) + '">' : "";
   const body = '<div class="brand">' + logo + '<div><h1>' + escapeHTML(school.name) + '</h1><div class="muted">' + escapeHTML(school.address) + ' · ' + escapeHTML(school.phone) + ' · ' + escapeHTML(school.email) + '</div><strong>REÇU DE PAIEMENT DES FRAIS SCOLAIRES</strong></div></div>' +
     '<div class="grid"><div class="field"><b>N° reçu :</b> ' + escapeHTML(payment.receipt_number || payment.id || "—") + '</div><div class="field"><b>Date :</b> ' + escapeHTML(formatDate(payment.paid_at || payment.created_at || payment.date)) + '</div><div class="field"><b>Élève :</b> ' + escapeHTML(getStudentLabel(student)) + '</div><div class="field"><b>Matricule :</b> ' + escapeHTML(student.matricule || "—") + '</div><div class="field"><b>Classe :</b> ' + escapeHTML(cls.name || cls.class_name || "—") + '</div><div class="field"><b>Année scolaire :</b> ' + escapeHTML(school.academicYear) + '</div></div>' +
     '<table><thead><tr><th>Motif / Frais</th><th>Mode de paiement</th><th>Montant</th><th>Statut</th></tr></thead><tbody><tr><td>' + escapeHTML(payment.fee_label || "Frais scolaires") + '</td><td>' + escapeHTML(payment.payment_method || "—") + '</td><td><b>' + escapeHTML(payment.amount) + ' ' + escapeHTML(payment.currency || "USD") + '</b></td><td>' + escapeHTML(payment.status || "paid") + '</td></tr></tbody></table><div class="signature"><div>Caissier / Comptable</div><div>Parent / Élève</div><div>Cachet de l’établissement</div></div>';
@@ -1873,6 +1899,8 @@ function renderSchoolSettings() {
     '<div><label class="form-label">E-mail</label><input class="app-input" name="email" type="email" value="' + escapeHTML(school.email || "") + '"></div>' +
     '<div><label class="form-label">Adresse</label><input class="app-input" name="address" value="' + escapeHTML(school.address || "") + '"></div>' +
     '<div><label class="form-label">Année scolaire</label><input class="app-input" name="current_academic_year" value="' + escapeHTML(school.current_academic_year || getCurrentAcademicYear()) + '" placeholder="2026-2027"></div>' +
+    '<div><label class="form-label">Couleur principale</label><input class="app-input" type="color" name="primary_color" value="' + escapeHTML(school.primary_color || "#2589ff") + '" style="padding:5px"></div>' +
+    '<div><label class="form-label">Couleur secondaire</label><input class="app-input" type="color" name="secondary_color" value="' + escapeHTML(school.secondary_color || "#24d18b") + '" style="padding:5px"></div>' +
     '</div><div style="margin-top:16px"><label class="form-label">Logo de l’établissement</label><input class="app-input" id="school-logo-file" type="file" accept="image/png,image/jpeg,image/webp"><div style="display:flex;align-items:center;gap:12px;margin-top:10px">' + logoPreview + '<span style="color:var(--muted);font-size:12px">Utilisé sur les reçus, cartes d’élèves, fiches et relevés de notes. Le bulletin conserve son modèle propre.</span></div></div>' +
     '<p id="school-settings-error" role="alert" style="display:none;color:#ff91a0;margin-top:12px"></p><p id="school-settings-success" role="status" style="display:none;color:#24d18b;margin-top:12px"></p><button class="btn btn-primary" type="submit" style="margin-top:14px"><i class="fa-solid fa-floppy-disk"></i> Enregistrer</button></form></div>');
   getElement("export-school-data")?.addEventListener("click", exportSchoolData);
@@ -1893,7 +1921,9 @@ function renderSchoolSettings() {
       phone: String(data.get("phone") || "").trim() || null,
       email: String(data.get("email") || "").trim() || null,
       address: String(data.get("address") || "").trim() || null,
-      current_academic_year: String(data.get("current_academic_year") || "").trim() || null
+      current_academic_year: String(data.get("current_academic_year") || "").trim() || null,
+      primary_color: String(data.get("primary_color") || "#2589ff"),
+      secondary_color: String(data.get("secondary_color") || "#24d18b")
     };
     if (!payload.name) {
       if (errorBox) { errorBox.textContent = "Le nom de l'établissement est obligatoire."; errorBox.style.display = "block"; }
@@ -1910,10 +1940,18 @@ function renderSchoolSettings() {
         const publicData = getSupabase().storage.from("school-logos").getPublicUrl(path).data;
         payload.logo_url = publicData.publicUrl;
       }
-      const result = await getSupabase().from("schools").update(payload).eq("id", schoolId);
-      if (result.error) throw result.error;
+      const { data: savedSchool, error: saveError } = await getSupabase()
+        .from("schools")
+        .update(payload)
+        .eq("id", schoolId)
+        .select("*")
+        .maybeSingle();
+      if (saveError) throw saveError;
+      if (!savedSchool) throw new Error("Aucun établissement n'a été modifié. Vérifiez que votre compte est bien associé à cette école et que les autorisations Supabase sont actives.");
+      state.schools = state.schools.filter(item => String(item.id) !== String(schoolId)).concat(savedSchool);
       await loadData();
-      if (successBox) { successBox.textContent = "Les informations de l’établissement ont été enregistrées."; successBox.style.display = "block"; }
+      applySchoolBranding();
+      if (successBox) { successBox.textContent = "Les informations, le logo et les couleurs de l’établissement ont été enregistrés et appliqués."; successBox.style.display = "block"; }
     } catch (error) {
       console.error("Erreur configuration établissement :", error);
       if (errorBox) { errorBox.textContent = error.message || "Impossible d'enregistrer l'établissement."; errorBox.style.display = "block"; }
