@@ -1691,6 +1691,192 @@ async function deleteStudent(
   }
 }
 
+
+/* =========================================================
+   DOSSIERS, DOCUMENTS ET IDENTITÉ DE L'ÉTABLISSEMENT
+   ========================================================= */
+
+function getSchoolBranding() {
+  const schoolId = getCurrentSchoolId();
+  const school = state.schools.find(item => String(item.id) === String(schoolId)) || {};
+  return {
+    id: school.id || schoolId,
+    name: school.name || school.school_name || "Établissement scolaire",
+    logo: school.logo_url || school.logo || "",
+    address: school.address || "",
+    city: school.city || "",
+    province: school.province_educationnelle || school.province || "",
+    phone: school.phone || "",
+    email: school.email || "",
+    schoolCode: school.school_code || "",
+    academicYear: school.current_academic_year || getCurrentAcademicYear()
+  };
+}
+
+function downloadJson(filename, value) {
+  const blob = new Blob([JSON.stringify(value, null, 2)], {type:"application/json;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function exportSchoolData() {
+  if (!(isAdmin() || isDirection())) {
+    window.alert("L'export complet est réservé à la direction.");
+    return;
+  }
+  const school = getSchoolBranding();
+  const payload = {
+    exported_at: new Date().toISOString(),
+    establishment: school,
+    data: {
+      classes: filterBySchool(state.classes),
+      students: filterBySchool(state.students),
+      teachers: filterBySchool(state.teachers),
+      subjects: filterBySchool(state.subjects),
+      courses: filterBySchool(state.courses),
+      teacher_class_subjects: filterBySchool(state.teacher_class_subjects),
+      grades: filterBySchool(state.grades),
+      attendance: filterBySchool(state.attendance),
+      payments: filterBySchool(state.payments),
+      documents: filterBySchool(state.documents),
+      events: filterBySchool(state.events)
+    }
+  };
+  downloadJson("dalzon-shule-donnees-ecole-" + new Date().toISOString().slice(0,10) + ".json", payload);
+}
+
+function exportStudentRecord(studentId) {
+  const student = getVisibleStudents().find(item => String(item.id) === String(studentId));
+  if (!student) return;
+  const id = String(student.id);
+  const cls = state.classes.find(item => String(item.id) === String(student.class_id)) || {};
+  const payload = {
+    exported_at: new Date().toISOString(),
+    establishment: getSchoolBranding(),
+    student: student,
+    class: cls,
+    grades: filterBySchool(state.grades).filter(item => String(item.student_id) === id),
+    attendance: filterBySchool(state.attendance).filter(item => String(item.student_id) === id),
+    payments: filterBySchool(state.payments).filter(item => String(item.student_id) === id),
+    teacher_assignments: filterBySchool(state.teacher_class_subjects).filter(item => String(item.class_id) === String(student.class_id))
+  };
+  downloadJson("dossier-eleve-" + (student.matricule || id) + ".json", payload);
+}
+
+function openPrintDocument(title, bodyHTML) {
+  const win = window.open("", "_blank");
+  if (!win) {
+    window.alert("Autorisez les fenêtres contextuelles pour imprimer ce document.");
+    return;
+  }
+  win.document.open();
+  win.document.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escapeHTML(title) + '</title><style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#111;margin:24px;font-size:12px}.paper{max-width:820px;margin:auto}.brand{display:flex;align-items:center;gap:14px;border-bottom:2px solid #17263b;padding-bottom:12px;margin-bottom:18px}.brand img{width:72px;height:72px;object-fit:contain}.brand h1{font-size:20px;margin:0 0 5px}.muted{color:#555}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #999;padding:8px;text-align:left}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{border:1px solid #bbb;padding:9px;border-radius:5px}.signature{display:flex;justify-content:space-between;gap:20px;margin-top:55px}.signature div{width:30%;border-top:1px solid #555;padding-top:8px;text-align:center}.actions{margin:18px 0;text-align:right}.actions button{padding:10px 16px;background:#173c68;color:#fff;border:0;border-radius:6px}@media print{body{margin:10mm}.actions{display:none}.paper{max-width:none}}</style></head><body><div class="paper">' + bodyHTML + '</div><div class="actions"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></div></body></html>');
+  win.document.close();
+}
+
+function printStudentCard(studentId) {
+  const student = getVisibleStudents().find(item => String(item.id) === String(studentId));
+  if (!student) return;
+  const school = getSchoolBranding();
+  const cls = state.classes.find(item => String(item.id) === String(student.class_id)) || {};
+  const logo = school.logo ? '<img src="' + escapeHTML(school.logo) + '" alt="Logo">' : "";
+  const photo = student.photo_url ? '<img src="' + escapeHTML(student.photo_url) + '" alt="Photo" style="width:90px;height:105px;object-fit:cover;border:1px solid #bbb">' : '<div style="width:90px;height:105px;border:1px solid #bbb;display:grid;place-items:center;color:#777">PHOTO</div>';
+  const body = '<div class="brand">' + logo + '<div><h1>' + escapeHTML(school.name) + '</h1><div class="muted">' + escapeHTML(school.address || school.city) + ' ' + escapeHTML(school.phone) + '</div><strong>CARTE D’ÉLÈVE</strong></div></div>' +
+    '<div style="display:flex;gap:18px;align-items:flex-start;border:2px solid #193b63;padding:16px;border-radius:10px">' + photo + '<div style="flex:1"><h2>' + escapeHTML(getStudentLabel(student)) + '</h2><p><b>Matricule :</b> ' + escapeHTML(student.matricule || "—") + '</p><p><b>Classe :</b> ' + escapeHTML(cls.name || cls.class_name || "—") + '</p><p><b>Année scolaire :</b> ' + escapeHTML(school.academicYear) + '</p><p><b>Date de naissance :</b> ' + escapeHTML(student.date_of_birth || "—") + '</p><p><b>Sexe :</b> ' + escapeHTML(student.sex || "—") + '</p></div></div><div class="signature"><div>Signature de l’élève</div><div>Cachet de l’établissement</div></div>';
+  openPrintDocument("Carte élève - " + getStudentLabel(student), body);
+}
+
+function printPaymentReceipt(paymentId) {
+  const payment = getVisiblePayments().find(item => String(item.id) === String(paymentId));
+  if (!payment) return;
+  const student = getVisibleStudents().find(item => String(item.id) === String(payment.student_id)) || {};
+  const cls = state.classes.find(item => String(item.id) === String(student.class_id)) || {};
+  const school = getSchoolBranding();
+  const logo = school.logo ? '<img src="' + escapeHTML(school.logo) + '" alt="Logo">' : "";
+  const body = '<div class="brand">' + logo + '<div><h1>' + escapeHTML(school.name) + '</h1><div class="muted">' + escapeHTML(school.address) + ' · ' + escapeHTML(school.phone) + ' · ' + escapeHTML(school.email) + '</div><strong>REÇU DE PAIEMENT DES FRAIS SCOLAIRES</strong></div></div>' +
+    '<div class="grid"><div class="field"><b>N° reçu :</b> ' + escapeHTML(payment.receipt_number || payment.id || "—") + '</div><div class="field"><b>Date :</b> ' + escapeHTML(formatDate(payment.paid_at || payment.created_at || payment.date)) + '</div><div class="field"><b>Élève :</b> ' + escapeHTML(getStudentLabel(student)) + '</div><div class="field"><b>Matricule :</b> ' + escapeHTML(student.matricule || "—") + '</div><div class="field"><b>Classe :</b> ' + escapeHTML(cls.name || cls.class_name || "—") + '</div><div class="field"><b>Année scolaire :</b> ' + escapeHTML(school.academicYear) + '</div></div>' +
+    '<table><thead><tr><th>Motif / Frais</th><th>Mode de paiement</th><th>Montant</th><th>Statut</th></tr></thead><tbody><tr><td>' + escapeHTML(payment.fee_label || "Frais scolaires") + '</td><td>' + escapeHTML(payment.payment_method || "—") + '</td><td><b>' + escapeHTML(payment.amount) + ' ' + escapeHTML(payment.currency || "USD") + '</b></td><td>' + escapeHTML(payment.status || "paid") + '</td></tr></tbody></table><div class="signature"><div>Caissier / Comptable</div><div>Parent / Élève</div><div>Cachet de l’établissement</div></div>';
+  openPrintDocument("Reçu de paiement " + (payment.receipt_number || ""), body);
+}
+
+function renderSchoolSettings() {
+  if (!(isAdmin() || isDirection())) {
+    setContent(emptyState("fa-solid fa-lock", "Accès réservé", "La configuration de l'établissement est réservée à la direction."));
+    return;
+  }
+  const schoolId = getCurrentSchoolId();
+  const school = state.schools.find(item => String(item.id) === String(schoolId)) || {};
+  if (!schoolId || !school.id) {
+    setContent(pageHeader("Mon établissement", "Aucun établissement n'est associé à ce compte.") + '<div class="card">Demandez à l'administrateur de rattacher votre compte à un établissement.</div>');
+    return;
+  }
+  const logoPreview = school.logo_url ? '<img src="' + escapeHTML(school.logo_url) + '" alt="Logo actuel" style="width:76px;height:76px;object-fit:contain;background:#fff;border-radius:12px;padding:5px">' : "";
+  setContent(pageHeader("Mon établissement", "Le système reste DALZON SHULE ; les documents scolaires portent le nom et le logo de votre établissement.") +
+    '<div class="card"><form id="school-settings-form"><div class="form-grid">' +
+    '<div><label class="form-label">Nom officiel de l’établissement</label><input class="app-input" name="name" required value="' + escapeHTML(school.name || "") + '"></div>' +
+    '<div><label class="form-label">Nom court</label><input class="app-input" name="short_name" value="' + escapeHTML(school.short_name || "") + '"></div>' +
+    '<div><label class="form-label">Province éducationnelle</label><input class="app-input" name="province_educationnelle" value="' + escapeHTML(school.province_educationnelle || school.province || "") + '"></div>' +
+    '<div><label class="form-label">Ville</label><input class="app-input" name="city" value="' + escapeHTML(school.city || "") + '"></div>' +
+    '<div><label class="form-label">Commune / Territoire</label><input class="app-input" name="commune" value="' + escapeHTML(school.commune || "") + '"></div>' +
+    '<div><label class="form-label">Code de l’école</label><input class="app-input" name="school_code" value="' + escapeHTML(school.school_code || "") + '"></div>' +
+    '<div><label class="form-label">Téléphone</label><input class="app-input" name="phone" value="' + escapeHTML(school.phone || "") + '"></div>' +
+    '<div><label class="form-label">E-mail</label><input class="app-input" name="email" type="email" value="' + escapeHTML(school.email || "") + '"></div>' +
+    '<div><label class="form-label">Adresse</label><input class="app-input" name="address" value="' + escapeHTML(school.address || "") + '"></div>' +
+    '<div><label class="form-label">Année scolaire</label><input class="app-input" name="current_academic_year" value="' + escapeHTML(school.current_academic_year || getCurrentAcademicYear()) + '" placeholder="2026-2027"></div>' +
+    '</div><div style="margin-top:16px"><label class="form-label">Logo de l’établissement</label><input class="app-input" id="school-logo-file" type="file" accept="image/png,image/jpeg,image/webp"><div style="display:flex;align-items:center;gap:12px;margin-top:10px">' + logoPreview + '<span style="color:var(--muted);font-size:12px">Utilisé sur les reçus, cartes d’élèves, fiches et relevés de notes. Le bulletin conserve son modèle propre.</span></div></div>' +
+    '<p id="school-settings-error" role="alert" style="display:none;color:#ff91a0;margin-top:12px"></p><p id="school-settings-success" role="status" style="display:none;color:#24d18b;margin-top:12px"></p><button class="btn btn-primary" type="submit" style="margin-top:14px"><i class="fa-solid fa-floppy-disk"></i> Enregistrer</button></form></div>');
+  getElement("school-settings-form")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const errorBox = getElement("school-settings-error");
+    const successBox = getElement("school-settings-success");
+    if (errorBox) errorBox.style.display = "none";
+    if (successBox) successBox.style.display = "none";
+    const data = new FormData(event.currentTarget);
+    const payload = {
+      name: String(data.get("name") || "").trim(),
+      short_name: String(data.get("short_name") || "").trim() || null,
+      province_educationnelle: String(data.get("province_educationnelle") || "").trim() || null,
+      city: String(data.get("city") || "").trim() || null,
+      commune: String(data.get("commune") || "").trim() || null,
+      school_code: String(data.get("school_code") || "").trim() || null,
+      phone: String(data.get("phone") || "").trim() || null,
+      email: String(data.get("email") || "").trim() || null,
+      address: String(data.get("address") || "").trim() || null,
+      current_academic_year: String(data.get("current_academic_year") || "").trim() || null
+    };
+    if (!payload.name) {
+      if (errorBox) { errorBox.textContent = "Le nom de l'établissement est obligatoire."; errorBox.style.display = "block"; }
+      return;
+    }
+    try {
+      const file = getElement("school-logo-file")?.files?.[0];
+      if (file) {
+        if (!/^image\\/(png|jpeg|webp)$/.test(file.type) || file.size > 3 * 1024 * 1024) throw new Error("Choisissez un logo PNG, JPG ou WEBP de 3 Mo maximum.");
+        const extension = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
+        const path = String(schoolId) + "/logo-" + Date.now() + "." + extension;
+        const upload = await getSupabase().storage.from("school-logos").upload(path, file, {upsert:true, contentType:file.type});
+        if (upload.error) throw upload.error;
+        const publicData = getSupabase().storage.from("school-logos").getPublicUrl(path).data;
+        payload.logo_url = publicData.publicUrl;
+      }
+      const result = await getSupabase().from("schools").update(payload).eq("id", schoolId);
+      if (result.error) throw result.error;
+      await loadData();
+      if (successBox) { successBox.textContent = "Les informations de l’établissement ont été enregistrées."; successBox.style.display = "block"; }
+      renderSchoolSettings();
+    } catch (error) {
+      console.error("Erreur configuration établissement :", error);
+      if (errorBox) { errorBox.textContent = error.message || "Impossible d'enregistrer l'établissement."; errorBox.style.display = "block"; }
+    }
+  });
+}
+
 /* =========================================================
    NOTES
    ========================================================= */
