@@ -973,7 +973,7 @@ function renderStudents() {
     );
 
   const canManage =
-    canManageStudents();
+    (canManageStudents() || isStudent() || isParent());
 
   setContent(`
     ${pageHeader(
@@ -981,13 +981,10 @@ function renderStudents() {
       "Gestion des élèves de l'établissement.",
       canManage
         ? `
-          <button
-            class="btn btn-primary"
-            id="add-student-button"
-          >
-            <i class="fa-solid fa-user-plus"></i>
-            Ajouter un élève
-          </button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-secondary" type="button" id="export-school-data"><i class="fa-solid fa-download"></i> Exporter les données de l'école</button>
+            <button class="btn btn-primary" id="add-student-button"><i class="fa-solid fa-user-plus"></i> Ajouter un élève</button>
+          </div>
         `
         : ""
     )}
@@ -1070,12 +1067,8 @@ function renderStudents() {
       "add-student-button"
     );
 
-  if (addButton) {
-    addButton.addEventListener(
-      "click",
-      () => renderStudentForm()
-    );
-  }
+  if (addButton) addButton.addEventListener("click", () => renderStudentForm());
+  getElement("export-school-data")?.addEventListener("click", exportSchoolData);
 }
 
 function renderStudentList(
@@ -1109,7 +1102,7 @@ function renderStudentList(
             <th>Email</th>
             <th>Téléphone</th>
             ${
-              canManageStudents()
+              (canManageStudents() || isStudent() || isParent())
                 ? "<th>Actions</th>"
                 : ""
             }
@@ -1159,7 +1152,7 @@ function renderStudentList(
                 </td>
 
                 ${
-                  canManageStudents()
+                  (canManageStudents() || isStudent() || isParent())
                     ? `
                       <td>
 
@@ -1168,6 +1161,8 @@ function renderStudentList(
                           gap:7px;
                         ">
 
+                          <button class="btn" type="button" data-student-card="${escapeHTML(student.id)}" title="Carte d'élève"><i class="fa-solid fa-id-card"></i></button>
+                          <button class="btn" type="button" data-student-export="${escapeHTML(student.id)}" title="Télécharger le dossier"><i class="fa-solid fa-download"></i></button>
                           <button
                             class="btn"
                             data-edit-student="${escapeHTML(
@@ -1211,6 +1206,13 @@ function renderStudentList(
 
     </div>
   `;
+
+  container.querySelectorAll("[data-student-card]").forEach(button => {
+    button.addEventListener("click", () => printStudentCard(button.dataset.studentCard));
+  });
+  container.querySelectorAll("[data-student-export]").forEach(button => {
+    button.addEventListener("click", () => exportStudentRecord(button.dataset.studentExport));
+  });
 
   container
     .querySelectorAll(
