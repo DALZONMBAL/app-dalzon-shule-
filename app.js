@@ -588,14 +588,11 @@ function updatePageTitle(title) {
 }
 
 function updateNavigation(route) {
-  document
-    .querySelectorAll("[data-route]")
-    .forEach(button => {
-      button.classList.toggle(
-        "active",
-        button.dataset.route === route
-      );
-    });
+  document.querySelectorAll("[data-route]").forEach(button => {
+    const active = button.dataset.route === route;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-current", active ? "page" : "false");
+  });
 }
 
 function applyRoutePermissions() {
@@ -763,7 +760,7 @@ function renderDashboard() {
 
     <div class="cards-grid">
 
-      <div class="card stat-card">
+      <button type="button" class="card stat-card stat-card-button" data-dashboard-route="students" aria-label="Ouvrir students">
         <div class="stat-icon">
           <i class="fa-solid fa-users"></i>
         </div>
@@ -775,9 +772,9 @@ function renderDashboard() {
         <div class="stat-label">
           Élèves
         </div>
-      </div>
+      </button>
 
-      <div class="card stat-card">
+      <button type="button" class="card stat-card stat-card-button" data-dashboard-route="teachers" aria-label="Ouvrir teachers">
         <div class="stat-icon">
           <i class="fa-solid fa-chalkboard-user"></i>
         </div>
@@ -789,9 +786,9 @@ function renderDashboard() {
         <div class="stat-label">
           Enseignants
         </div>
-      </div>
+      </button>
 
-      <div class="card stat-card">
+      <button type="button" class="card stat-card stat-card-button" data-dashboard-route="classes" aria-label="Ouvrir classes">
         <div class="stat-icon">
           <i class="fa-solid fa-school"></i>
         </div>
@@ -803,9 +800,9 @@ function renderDashboard() {
         <div class="stat-label">
           Classes
         </div>
-      </div>
+      </button>
 
-      <div class="card stat-card">
+      <button type="button" class="card stat-card stat-card-button" data-dashboard-route="subjects" aria-label="Ouvrir subjects">
         <div class="stat-icon">
           <i class="fa-solid fa-book"></i>
         </div>
@@ -817,7 +814,7 @@ function renderDashboard() {
         <div class="stat-label">
           Matières
         </div>
-      </div>
+      </button>
 
     </div>
 
@@ -952,17 +949,16 @@ function renderDashboard() {
     </div>
   `);
 
-  const dashboardButton =
-    document.querySelector(
-      "[data-dashboard-route='students']"
-    );
-
-  if (dashboardButton) {
-    dashboardButton.addEventListener(
-      "click",
-      () => navigate("students")
-    );
-  }
+  document.querySelectorAll("[data-dashboard-route]").forEach(button => {
+    const route = button.dataset.dashboardRoute;
+    if (!hasPermission(route)) {
+      button.disabled = true;
+      button.setAttribute("aria-disabled", "true");
+      button.classList.add("stat-card-disabled");
+      return;
+    }
+    button.addEventListener("click", () => navigate(route));
+  });
 }
 
 /* =========================================================
@@ -3695,67 +3691,35 @@ function setupLogout() {
    ========================================================= */
 
 function setupMobileMenu() {
-  const mobileMenu =
-    getElement("mobile-menu");
+  const mobileMenu = getElement("mobile-menu");
+  const sidebar = getElement("sidebar");
+  const backdrop = getElement("sidebar-backdrop");
+  if (!mobileMenu || !sidebar || mobileMenu.dataset.dalzonReady === "true") return;
+  mobileMenu.dataset.dalzonReady = "true";
 
-  const sidebar =
-    getElement("sidebar");
+  const closeMenu = () => {
+    sidebar.classList.remove("open");
+    backdrop?.classList.remove("open");
+    mobileMenu.setAttribute("aria-expanded", "false");
+  };
+  const toggleMenu = event => {
+    event?.stopPropagation();
+    const isOpen = sidebar.classList.toggle("open");
+    backdrop?.classList.toggle("open", isOpen);
+    mobileMenu.setAttribute("aria-expanded", String(isOpen));
+  };
 
-  if (
-    !mobileMenu ||
-    !sidebar
-  ) {
-    return;
-  }
-
-  if (
-    mobileMenu.dataset
-      .dalzonReady === "true"
-  ) {
-    return;
-  }
-
-  mobileMenu.dataset
-    .dalzonReady = "true";
-
-  mobileMenu.addEventListener(
-    "click",
-    event => {
-
-      event.stopPropagation();
-
-      sidebar.classList.toggle(
-        "open"
-      );
-
-    }
-  );
-
-  document.addEventListener(
-    "click",
-    event => {
-
-      if (
-        window.innerWidth > 900
-      ) {
-        return;
-      }
-
-      if (
-        !sidebar.contains(
-          event.target
-        ) &&
-        !mobileMenu.contains(
-          event.target
-        )
-      ) {
-        sidebar.classList.remove(
-          "open"
-        );
-      }
-
-    }
-  );
+  mobileMenu.addEventListener("click", toggleMenu);
+  backdrop?.addEventListener("click", closeMenu);
+  sidebar.querySelectorAll("[data-route], [data-action='logout']").forEach(item => {
+    item.addEventListener("click", closeMenu);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeMenu();
+  });
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 900) closeMenu();
+  });
 }
 
 /* =========================================================
