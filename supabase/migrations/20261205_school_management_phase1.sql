@@ -32,6 +32,7 @@ ALTER TABLE IF EXISTS public.payments
 
 ALTER TABLE IF EXISTS public.attendance
   ADD COLUMN IF NOT EXISTS note text,
+  ADD COLUMN IF NOT EXISTS class_id uuid,
   ADD COLUMN IF NOT EXISTS recorded_by uuid;
 
 CREATE INDEX IF NOT EXISTS idx_grades_school_student_year
