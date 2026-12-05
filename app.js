@@ -27,7 +27,8 @@ const state = {
   bulletin_school_settings: [],
   bulletin_student_assessments: [],
   national_program_subjects: [],
-  teacher_class_subjects: []
+  teacher_class_subjects: [],
+  loadErrors: {}
 };
 
 let currentUser = null;
@@ -383,14 +384,17 @@ async function loadTable(tableName) {
       if (page.length < pageSize) break;
     }
 
+    delete state.loadErrors[tableName];
     return allRows;
   } catch (error) {
+    state.loadErrors[tableName] = error?.message || String(error);
     console.error(`Erreur chargement paginé ${tableName}:`, error);
     return [];
   }
 }
 
 async function loadData() {
+  state.loadErrors = {};
   const tables = [
     "schools",
     "profiles",
@@ -427,6 +431,14 @@ async function loadData() {
     "DALZON SHULE : données chargées",
     state
   );
+
+  const failedTables = Object.keys(state.loadErrors);
+  if (failedTables.length) {
+    console.warn(
+      "DALZON SHULE : certaines tables n'ont pas pu être chargées. Les vues concernées peuvent être incomplètes.",
+      state.loadErrors
+    );
+  }
 }
 
 /* =========================================================
@@ -2237,10 +2249,15 @@ async function saveGrade(form) {
   const gradeId = String(data.get("grade_id") || "").trim();
 
   try {
+    // Vérifier la ligne retournée : PostgREST peut ne renvoyer aucune erreur
+    // lorsqu'un UPDATE est filtré par RLS et ne modifie aucune ligne.
     const result = gradeId
-      ? await getSupabase().from("grades").update(payload).eq("id", gradeId)
-      : await getSupabase().from("grades").insert(payload);
+      ? await getSupabase().from("grades").update(payload).eq("id", gradeId).select("id").maybeSingle()
+      : await getSupabase().from("grades").insert(payload).select("id").single();
     if (result.error) throw result.error;
+    if (!result.data?.id) {
+      throw new Error("Aucune note n'a été enregistrée ou modifiée. Vérifiez les droits RLS et l'identifiant de la note.");
+    }
     await loadData();
     renderGrades();
   } catch (error) {
