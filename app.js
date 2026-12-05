@@ -1854,7 +1854,7 @@ function openPrintDocument(title, bodyHTML, format = "A4") {
     @media print{
       html,body{background:#fff!important;padding:0!important}
       .paper{margin:0;box-shadow:none;max-width:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-      ${isCard ? "" : ".paper{width:210mm;min-height:273mm;padding:0}"}
+      ${isCard ? "" : ".paper{width:186mm;min-height:273mm;padding:0}"}
     }
   `;
 
