@@ -2420,6 +2420,7 @@ function renderUsers() {
   }
 
   const profiles = filterBySchool(state.profiles);
+  const accountClasses = filterBySchool(state.classes);
   const roleLabels = {
     admin: "Administrateur",
     direction: "Direction",
@@ -2442,7 +2443,15 @@ function renderUsers() {
           <div><label class="form-label" for="account-role">Rôle</label><select class="app-input" id="account-role" name="role" required>
             <option value="direction">Direction</option><option value="secretariat">Secrétariat</option><option value="teacher">Enseignant</option><option value="student">Élève</option><option value="parent">Parent</option><option value="gestion">Comptabilité</option><option value="admin">Administrateur</option>
           </select></div>
-          <div id="account-student-link" style="grid-column:1/-1;display:none"><label class="form-label" for="account-student-ids">Associer à un ou plusieurs élèves</label><select class="app-input" id="account-student-ids" name="linked_student_ids" multiple size="4">${filterBySchool(state.students).map(student => `<option value="${escapeHTML(student.id)}">${escapeHTML(getStudentLabel(student))}</option>`).join("")}</select><small style="color:var(--muted)">Pour un compte élève, sélectionnez un seul élève. Pour un parent, vous pouvez sélectionner plusieurs enfants.</small></div>
+          <div id="account-student-link" style="grid-column:1/-1;display:none">
+            <label class="form-label" for="account-student-class">Classe</label>
+            <select class="app-input" id="account-student-class"><option value="">Choisir une classe</option>${accountClasses.map(cls => `<option value="${escapeHTML(cls.id)}">${escapeHTML(cls.name || cls.class_name || "Classe")}</option>`).join("")}</select>
+            <label class="form-label" for="account-student-search" style="margin-top:10px">Rechercher un élève</label>
+            <input class="app-input" id="account-student-search" type="search" placeholder="Nom ou matricule" disabled>
+            <label class="form-label" for="account-student-ids" style="margin-top:10px">Élève(s) à associer</label>
+            <select class="app-input" id="account-student-ids" name="linked_student_ids" multiple size="5" disabled></select>
+            <small style="color:var(--muted)">Pour un compte élève, sélectionnez un seul élève. Pour un parent, vous pouvez changer de classe et sélectionner plusieurs enfants.</small>
+          </div>
           <div id="account-teacher-link" style="grid-column:1/-1;display:none"><label class="form-label" for="account-teacher-id">Associer à la fiche enseignant</label><select class="app-input" id="account-teacher-id" name="linked_teacher_id"><option value="">Choisir un enseignant</option>${filterBySchool(state.teachers).map(teacher => `<option value="${escapeHTML(teacher.id)}">${escapeHTML([teacher.first_name,teacher.last_name].filter(Boolean).join(" ") || teacher.email || "Enseignant")}</option>`).join("")}</select></div>
           <div style="grid-column:1/-1"><label class="form-label" for="account-password">Mot de passe provisoire (8 caractères minimum)</label><input class="app-input" id="account-password" name="password" type="password" minlength="8" required autocomplete="new-password"></div>
         </div>
@@ -2471,11 +2480,35 @@ function renderUsers() {
   const roleSelect = getElement("account-role");
   const studentLink = getElement("account-student-link");
   const teacherLink = getElement("account-teacher-link");
+  const studentClassSelect = getElement("account-student-class");
+  const studentSearchInput = getElement("account-student-search");
+  const linkedStudentsSelect = getElement("account-student-ids");
+  const selectedStudentIds = new Set();
+  const rememberLinkedStudents = () => {
+    Array.from(linkedStudentsSelect?.selectedOptions || []).forEach(option => selectedStudentIds.add(String(option.value)));
+  };
+  const fillAccountStudents = () => {
+    if (!linkedStudentsSelect) return;
+    rememberLinkedStudents();
+    const classId = String(studentClassSelect?.value || "");
+    const query = String(studentSearchInput?.value || "").trim().toLocaleLowerCase("fr");
+    const matches = filterBySchool(state.students).filter(student => String(student.class_id) === classId)
+      .filter(student => (getStudentLabel(student) + " " + (student.matricule || "")).toLocaleLowerCase("fr").includes(query));
+    linkedStudentsSelect.innerHTML = matches.map(student => {
+      const id = String(student.id);
+      return '<option value="' + escapeHTML(id) + '"' + (selectedStudentIds.has(id) ? " selected" : "") + '>' + escapeHTML(getStudentLabel(student)) + (student.matricule ? " — " + escapeHTML(student.matricule) : "") + '</option>';
+    }).join("");
+    linkedStudentsSelect.disabled = !classId || !matches.length;
+    if (studentSearchInput) studentSearchInput.disabled = !classId;
+  };
   const refreshLinkFields = () => {
     const role = normalizeRole(roleSelect?.value);
     if (studentLink) studentLink.style.display = role === "student" || role === "parent" ? "block" : "none";
     if (teacherLink) teacherLink.style.display = role === "teacher" ? "block" : "none";
   };
+  studentClassSelect?.addEventListener("change", fillAccountStudents);
+  studentSearchInput?.addEventListener("input", fillAccountStudents);
+  linkedStudentsSelect?.addEventListener("change", rememberLinkedStudents);
   if (roleSelect) roleSelect.addEventListener("change", refreshLinkFields);
   refreshLinkFields();
 
