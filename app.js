@@ -2416,13 +2416,17 @@ function renderBulletins() {
   const flag='<svg class="bulletin-flag" viewBox="0 0 160 105" role="img" aria-label="Drapeau de la RDC"><rect width="160" height="105" fill="#007fff"/><path d="M-10 96L145 -5L170 14L15 115Z" fill="#f7d618"/><path d="M-5 102L151 0L164 13L8 115Z" fill="#ce1021"/><path d="M25 7L30 19L43 19L33 27L37 40L25 32L13 40L17 27L7 19L20 19Z" fill="#f7d618"/></svg>';
   const seal=bulletinMeta.ministry_emblem_url?'<img class="bulletin-seal" src="'+escapeHTML(bulletinMeta.ministry_emblem_url)+'" alt="Emblème fourni par l’établissement">':'<div class="bulletin-seal" aria-hidden="true"></div>';
   const subjectsFor=classId=>{
+    const cls=classes.find(item=>String(item.id)===String(classId))||{};
+    const norm=value=>String(value||"").trim().toLocaleLowerCase("fr");
     const configured=state.bulletin_class_subjects
       .filter(x=>String(x.class_id)===String(classId))
       .sort((a,b)=>Number(a.display_order||0)-Number(b.display_order||0));
-    if(configured.length)return configured;
-
-    const cls=classes.find(item=>String(item.id)===String(classId))||{};
-    const norm=value=>String(value||"").trim().toLocaleLowerCase("fr");
+    if(configured.length){
+      const grade=norm(cls.grade_level);
+      const umbrellaNames=["mathématiques","sciences de la vie et de la terre","sciences physiques, technologie et tic"];
+      const detailed=configured.filter(item=>!(["7eb","8eb"].includes(grade)&&umbrellaNames.includes(norm(item.subject_name))));
+      return detailed.length?detailed:configured;
+    }
     const catalog=state.national_program_subjects.filter(item=>
       norm(item.education_level)===norm(cls.education_level) &&
       norm(item.grade_level)===norm(cls.grade_level) &&
