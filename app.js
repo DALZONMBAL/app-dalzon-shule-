@@ -2237,10 +2237,15 @@ async function saveGrade(form) {
   const gradeId = String(data.get("grade_id") || "").trim();
 
   try {
+    // Vérifier la ligne retournée : PostgREST peut ne renvoyer aucune erreur
+    // lorsqu'un UPDATE est filtré par RLS et ne modifie aucune ligne.
     const result = gradeId
-      ? await getSupabase().from("grades").update(payload).eq("id", gradeId)
-      : await getSupabase().from("grades").insert(payload);
+      ? await getSupabase().from("grades").update(payload).eq("id", gradeId).select("id").maybeSingle()
+      : await getSupabase().from("grades").insert(payload).select("id").single();
     if (result.error) throw result.error;
+    if (!result.data?.id) {
+      throw new Error("Aucune note n'a été enregistrée ou modifiée. Vérifiez les droits RLS et l'identifiant de la note.");
+    }
     await loadData();
     renderGrades();
   } catch (error) {
