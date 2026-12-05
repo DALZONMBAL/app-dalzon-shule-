@@ -1887,7 +1887,7 @@ function renderSchoolSettings() {
     return;
   }
   const logoPreview = school.logo_url ? '<img src="' + escapeHTML(school.logo_url) + '" alt="Logo actuel" style="width:76px;height:76px;object-fit:contain;background:#fff;border-radius:12px;padding:5px">' : "";
-  setContent(pageHeader("Mon établissement", "Le système reste DALZON SHULE ; les documents scolaires portent le nom et le logo de votre établissement.", '<button class="btn btn-secondary" type="button" id="export-school-data"><i class="fa-solid fa-download"></i> Exporter toutes les données</button>') +
+  setContent(pageHeader("Mon établissement", "Le nom, le logo et les couleurs de votre établissement sont appliqués à l’interface et aux documents scolaires.", '<button class="btn btn-secondary" type="button" id="export-school-data"><i class="fa-solid fa-download"></i> Exporter toutes les données</button>') +
     '<div class="card"><form id="school-settings-form"><div class="form-grid">' +
     '<div><label class="form-label">Nom officiel de l’établissement</label><input class="app-input" name="name" required value="' + escapeHTML(school.name || "") + '"></div>' +
     '<div><label class="form-label">Nom court</label><input class="app-input" name="short_name" value="' + escapeHTML(school.short_name || "") + '"></div>' +
