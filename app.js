@@ -982,7 +982,7 @@ function renderStudents() {
       canManage
         ? `
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-secondary" type="button" id="export-school-data"><i class="fa-solid fa-download"></i> Exporter les données de l'école</button>
+            ${(isAdmin() || isDirection()) ? '<button class="btn btn-secondary" type="button" id="export-school-data"><i class="fa-solid fa-download"></i> Exporter les données de l’école</button>' : ""}
             <button class="btn btn-primary" id="add-student-button"><i class="fa-solid fa-user-plus"></i> Ajouter un élève</button>
           </div>
         `
@@ -1747,7 +1747,12 @@ function exportSchoolData() {
       attendance: filterBySchool(state.attendance),
       payments: filterBySchool(state.payments),
       documents: filterBySchool(state.documents),
-      events: filterBySchool(state.events)
+      events: filterBySchool(state.events),
+      profiles: filterBySchool(state.profiles),
+      bulletin_class_subjects: filterBySchool(state.bulletin_class_subjects),
+      bulletin_school_settings: filterBySchool(state.bulletin_school_settings),
+      bulletin_student_assessments: filterBySchool(state.bulletin_student_assessments),
+      national_program_subjects: filterBySchool(state.national_program_subjects)
     }
   };
   downloadJson("dalzon-shule-donnees-ecole-" + new Date().toISOString().slice(0,10) + ".json", payload);
@@ -1766,7 +1771,9 @@ function exportStudentRecord(studentId) {
     grades: filterBySchool(state.grades).filter(item => String(item.student_id) === id),
     attendance: filterBySchool(state.attendance).filter(item => String(item.student_id) === id),
     payments: filterBySchool(state.payments).filter(item => String(item.student_id) === id),
-    teacher_assignments: filterBySchool(state.teacher_class_subjects).filter(item => String(item.class_id) === String(student.class_id))
+    teacher_assignments: filterBySchool(state.teacher_class_subjects).filter(item => String(item.class_id) === String(student.class_id)),
+    class_subjects: filterBySchool(state.bulletin_class_subjects).filter(item => String(item.class_id) === String(student.class_id)),
+    bulletin_assessments: filterBySchool(state.bulletin_student_assessments).filter(item => String(item.student_id) === id)
   };
   downloadJson("dossier-eleve-" + (student.matricule || id) + ".json", payload);
 }
@@ -1903,7 +1910,6 @@ function renderSchoolSettings() {
       if (result.error) throw result.error;
       await loadData();
       if (successBox) { successBox.textContent = "Les informations de l’établissement ont été enregistrées."; successBox.style.display = "block"; }
-      renderSchoolSettings();
     } catch (error) {
       console.error("Erreur configuration établissement :", error);
       if (errorBox) { errorBox.textContent = error.message || "Impossible d'enregistrer l'établissement."; errorBox.style.display = "block"; }
