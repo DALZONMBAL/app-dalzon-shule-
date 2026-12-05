@@ -1354,6 +1354,10 @@
     }
     @media (max-width:390px) { .cards-grid { grid-template-columns:1fr; } .stat-card { min-height:145px; } .topbar-title { font-size:14px; } }
 
+      /* Menu mobile : zone tactile fiable */
+    .mobile-menu { position:relative; z-index:150; flex:0 0 44px; width:44px; height:44px; min-width:44px; min-height:44px; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; pointer-events:auto; }
+    .sidebar-backdrop { cursor:pointer; }
+    @media (max-width:900px) { .mobile-menu { display:inline-flex !important; } .sidebar { z-index:140; } .sidebar-backdrop { z-index:130; } .mobile-menu { z-index:150; } }
   </style>
 
 </head>
