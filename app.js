@@ -3634,7 +3634,9 @@ function renderPayments() {
               <div><label class="form-label" for="payment-class">Classe</label><select class="app-input" id="payment-class" required><option value="">Choisir une classe</option>${classOptions}</select></div>
               <div><label class="form-label" for="payment-student-search">Rechercher l’élève</label><input class="app-input" id="payment-student-search" type="search" placeholder="Nom, prénom ou matricule" disabled></div>
               <div><label class="form-label" for="payment-student">Élève</label><select class="app-input" id="payment-student" name="student_id" required disabled><option value="">Choisir d’abord une classe</option></select></div>
+              <div><label class="form-label" for="payment-fee-label">Motif des frais</label><input class="app-input" id="payment-fee-label" name="fee_label" placeholder="Minerval, inscription, uniforme..."></div>
               <div><label class="form-label" for="payment-amount">Montant</label><input class="app-input" id="payment-amount" name="amount" type="number" min="0.01" step="0.01" required></div>
+              <div><label class="form-label" for="payment-method">Mode de paiement</label><select class="app-input" id="payment-method" name="payment_method"><option value="Espèces">Espèces</option><option value="Mobile Money">Mobile Money</option><option value="Banque">Banque</option><option value="Autre">Autre</option></select></div>
               <div><label class="form-label" for="payment-currency">Devise</label><select class="app-input" id="payment-currency" name="currency"><option value="USD">USD</option><option value="CDF">CDF</option></select></div>
               <div><label class="form-label" for="payment-status">Statut</label><select class="app-input" id="payment-status" name="status"><option value="paid">Payé</option><option value="pending">En attente</option><option value="partial">Partiel</option></select></div>
             </div>
@@ -3647,19 +3649,22 @@ function renderPayments() {
     <div class="card">
       ${payments.length ? `
         <div class="table-container"><table>
-          <thead><tr><th>Élève</th><th>Montant</th><th>Devise</th><th>Statut</th><th>Date</th></tr></thead>
+          <thead><tr><th>Élève</th><th>Motif</th><th>Montant</th><th>Devise</th><th>Statut</th><th>Date</th><th>Reçu</th></tr></thead>
           <tbody>${payments.slice().sort((a,b) => String(b.created_at || b.date || "").localeCompare(String(a.created_at || a.date || ""))).map(payment => {
             const student = students.find(item => String(item.id) === String(payment.student_id));
             const status = String(payment.status || payment.statut || "").toLowerCase();
             const success = status.includes("paid") || status.includes("payé") || status.includes("complete");
             const label = payment.student_name || (student ? getStudentLabel(student) : payment.student_id || "—");
-            return `<tr><td>${escapeHTML(label)}</td><td>${escapeHTML(payment.amount ?? "—")}</td><td>${escapeHTML(payment.currency || "—")}</td><td><span class="badge ${success ? "badge-success" : "badge-warning"}">${escapeHTML(payment.status || payment.statut || "—")}</span></td><td>${formatDate(payment.created_at || payment.date)}</td></tr>`;
+            return `<tr><td>${escapeHTML(label)}</td><td>${escapeHTML(payment.fee_label || "Frais scolaires")}</td><td>${escapeHTML(payment.amount ?? "—")}</td><td>${escapeHTML(payment.currency || "—")}</td><td><span class="badge ${success ? "badge-success" : "badge-warning"}">${escapeHTML(payment.status || payment.statut || "—")}</span></td><td>${formatDate(payment.paid_at || payment.created_at || payment.date)}</td><td><button class="btn" type="button" data-payment-receipt="${escapeHTML(payment.id)}"><i class="fa-solid fa-print"></i> Reçu</button></td></tr>`;
           }).join("")}</tbody>
         </table></div>
       ` : emptyState("fa-solid fa-wallet","Aucun paiement","Les paiements autorisés pour votre compte apparaîtront ici.")}
     </div>
   `);
 
+  document.querySelectorAll("[data-payment-receipt]").forEach(button => {
+    button.addEventListener("click", () => printPaymentReceipt(button.dataset.paymentReceipt));
+  });
   const classSelect = getElement("payment-class");
   const studentSelect = getElement("payment-student");
   const studentSearch = getElement("payment-student-search");
@@ -3704,7 +3709,17 @@ async function savePayment(form) {
     return;
   }
 
-  const payload = { student_id: studentId, amount, currency, status };
+  const receiptNumber = "DZ-" + new Date().getFullYear() + "-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+  const payload = {
+    student_id: studentId,
+    amount,
+    currency,
+    status,
+    receipt_number: receiptNumber,
+    fee_label: String(data.get("fee_label") || "").trim() || "Frais scolaires",
+    payment_method: String(data.get("payment_method") || "Espèces"),
+    paid_at: status === "paid" ? new Date().toISOString() : null
+  };
   const schoolId = getCurrentSchoolId();
   if (schoolId) payload.school_id = schoolId;
 
