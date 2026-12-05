@@ -973,7 +973,7 @@ function renderStudents() {
     );
 
   const canManage =
-    (canManageStudents() || isStudent() || isParent());
+    canManageStudents();
 
   setContent(`
     ${pageHeader(
@@ -1163,7 +1163,7 @@ function renderStudentList(
 
                           <button class="btn" type="button" data-student-card="${escapeHTML(student.id)}" title="Carte d'élève"><i class="fa-solid fa-id-card"></i></button>
                           <button class="btn" type="button" data-student-export="${escapeHTML(student.id)}" title="Télécharger le dossier"><i class="fa-solid fa-download"></i></button>
-                          <button
+                          ${canManageStudents() ? `<button
                             class="btn"
                             data-edit-student="${escapeHTML(
                               student.id
@@ -1171,7 +1171,7 @@ function renderStudentList(
                             title="Modifier"
                           >
                             <i class="fa-solid fa-pen"></i>
-                          </button>
+                          </button>` : ""}
 
                           ${
                             canDeleteStudents()
