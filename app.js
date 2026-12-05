@@ -1807,15 +1807,112 @@ function exportStudentRecord(studentId) {
   downloadJson("dossier-eleve-" + (student.matricule || id) + ".json", payload);
 }
 
-function openPrintDocument(title, bodyHTML) {
-  const win = window.open("", "_blank");
-  if (!win) {
-    window.alert("Autorisez les fenêtres contextuelles pour imprimer ce document.");
-    return;
-  }
-  win.document.open();
-  win.document.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escapeHTML(title) + '</title><style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#111;margin:24px;font-size:12px}.paper{max-width:820px;margin:auto}.brand{display:flex;align-items:center;gap:14px;border-bottom:2px solid #17263b;padding-bottom:12px;margin-bottom:18px}.brand img{width:72px;height:72px;object-fit:contain}.brand h1{font-size:20px;margin:0 0 5px}.muted{color:#555}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #999;padding:8px;text-align:left}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{border:1px solid #bbb;padding:9px;border-radius:5px}.signature{display:flex;justify-content:space-between;gap:20px;margin-top:55px}.signature div{width:30%;border-top:1px solid #555;padding-top:8px;text-align:center}.actions{margin:18px 0;text-align:right}.actions button{padding:10px 16px;background:#173c68;color:#fff;border:0;border-radius:6px}@media print{body{margin:10mm}.actions{display:none}.paper{max-width:none}}</style></head><body><div class="paper">' + bodyHTML + '</div><div class="actions"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></div></body></html>');
-  win.document.close();
+function openPrintDocument(title, bodyHTML, format = "A4") {
+  const isCard = format === "card";
+  const old = document.getElementById("dalzon-document-preview");
+  if (old) old.remove();
+
+  const pageCSS = `
+    *{box-sizing:border-box}
+    html,body{margin:0;padding:0;background:#eef2f7;color:#172033;font-family:Arial,Helvetica,sans-serif}
+    body{padding:24px}
+    .paper{position:relative;background:#fff;color:#172033;width:210mm;min-height:297mm;margin:0 auto;padding:15mm;box-shadow:0 8px 32px rgba(15,23,42,.14);font-size:11pt;line-height:1.45}
+    .brand{display:flex;align-items:center;gap:16px;border-bottom:3px solid #183b63;padding-bottom:14px;margin-bottom:22px}
+    .brand img{width:76px;height:76px;object-fit:contain}
+    .brand h1{font-size:19pt;letter-spacing:.2px;margin:0 0 5px;color:#173b63}
+    .brand .muted{font-size:9pt;color:#596579;margin:3px 0}
+    .brand strong{display:block;font-size:12pt;margin-top:8px;letter-spacing:.5px;color:#172033}
+    table{width:100%;border-collapse:collapse;margin-top:18px;font-size:9.5pt}
+    th{background:#eaf0f7;color:#183b63;font-weight:700}
+    th,td{border:1px solid #b8c4d2;padding:9px 10px;text-align:left;vertical-align:middle}
+    tbody tr:nth-child(even){background:#f8fafc}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0}
+    .field{border:1px solid #cbd5e1;padding:12px;border-radius:6px;background:#fbfcfe;min-height:43px}
+    .signature{display:flex;justify-content:space-between;gap:20px;margin-top:58px;page-break-inside:avoid}
+    .signature div{flex:1;border-top:1px solid #64748b;padding-top:9px;text-align:center;font-size:9pt;color:#334155}
+    .document-note{margin-top:20px;color:#64748b;font-size:8.5pt;text-align:center}
+    ${isCard ? `
+      @page{size:85.6mm 54mm;margin:0}
+      html,body{width:85.6mm;height:54mm;background:#fff;padding:0}
+      .paper{width:85.6mm;height:54mm;min-height:54mm;margin:0;padding:3.2mm;box-shadow:none;border:0;overflow:hidden;border-radius:2mm;font-size:7pt;line-height:1.2}
+      .brand{gap:2.5mm;padding-bottom:2mm;margin-bottom:2.5mm;border-bottom:1.2mm solid #183b63}
+      .brand img{width:12mm;height:12mm}
+      .brand h1{font-size:9pt;margin:0 0 1mm}
+      .brand .muted{font-size:5.5pt;margin:0}
+      .brand strong{font-size:7pt;margin-top:1mm}
+      .student-card-layout{display:flex;gap:3mm;align-items:center;border:1px solid #9aabc0;padding:2.5mm;border-radius:1.5mm}
+      .student-card-photo{width:17mm;height:21mm;object-fit:cover;border:1px solid #aab7c7;border-radius:1mm;flex:none}
+      .student-card-info{min-width:0;flex:1}
+      .student-card-info h2{font-size:9pt;margin:0 0 1.5mm;color:#183b63}
+      .student-card-info p{font-size:6.2pt;margin:.8mm 0}
+      .card-footer{display:flex;justify-content:space-between;align-items:end;margin-top:2mm;font-size:5.5pt;color:#475569}
+      .card-stamp{border-top:1px solid #64748b;padding-top:1mm;text-align:center;min-width:25mm}
+    ` : `
+      @page{size:A4 portrait;margin:12mm}
+      @media screen{.paper{max-width:100%;min-height:297mm}}
+    `}
+    @media print{
+      html,body{background:#fff!important;padding:0!important}
+      .paper{margin:0;box-shadow:none;max-width:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+      ${isCard ? "" : ".paper{width:210mm;min-height:273mm;padding:0}"}
+    }
+  `;
+
+  const html = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
+    escapeHTML(title) + '</title><style>' + pageCSS + '</style></head><body><main class="paper">' +
+    bodyHTML + '</main></body></html>';
+
+  const overlay = document.createElement("div");
+  overlay.id = "dalzon-document-preview";
+  overlay.innerHTML = `
+    <div class="dalzon-preview-backdrop">
+      <section class="dalzon-preview-window" role="dialog" aria-modal="true" aria-label="Aperçu du document">
+        <header class="dalzon-preview-toolbar">
+          <div class="dalzon-preview-heading"><strong>${escapeHTML(title)}</strong><span>${isCard ? "Carte scolaire · format identité" : "Document officiel · format A4"}</span></div>
+          <div class="dalzon-preview-actions">
+            <button type="button" data-preview-print>Imprimer</button>
+            <button type="button" data-preview-pdf>Enregistrer en PDF</button>
+            <button type="button" data-preview-close aria-label="Fermer">✕</button>
+          </div>
+        </header>
+        <iframe title="Aperçu du document" class="dalzon-preview-frame"></iframe>
+      </section>
+    </div>
+  `;
+  const style = document.createElement("style");
+  style.textContent = `
+    #dalzon-document-preview{position:fixed;inset:0;z-index:100000;background:rgba(9,18,32,.72);padding:12px}
+    #dalzon-document-preview .dalzon-preview-backdrop{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+    #dalzon-document-preview .dalzon-preview-window{width:min(1180px,100%);height:100%;max-height:100%;display:flex;flex-direction:column;background:#f1f5f9;border-radius:14px;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.35)}
+    #dalzon-document-preview .dalzon-preview-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:#101d30;color:#fff;flex-wrap:wrap}
+    #dalzon-document-preview .dalzon-preview-heading{display:flex;flex-direction:column;gap:3px;min-width:140px}
+    #dalzon-document-preview .dalzon-preview-heading strong{font-size:14px}
+    #dalzon-document-preview .dalzon-preview-heading span{font-size:11px;color:#b8c7d9}
+    #dalzon-document-preview .dalzon-preview-actions{display:flex;gap:8px;flex-wrap:wrap}
+    #dalzon-document-preview button{border:0;border-radius:7px;padding:9px 12px;font-weight:700;font-size:12px;cursor:pointer;background:#e6edf5;color:#14243a}
+    #dalzon-document-preview [data-preview-pdf]{background:#2563a6;color:#fff}
+    #dalzon-document-preview [data-preview-close]{background:#334155;color:#fff}
+    #dalzon-document-preview .dalzon-preview-frame{border:0;width:100%;height:100%;background:#eef2f7}
+    @media(max-width:600px){#dalzon-document-preview{padding:0}#dalzon-document-preview .dalzon-preview-window{border-radius:0}#dalzon-document-preview .dalzon-preview-toolbar{padding:9px}#dalzon-document-preview .dalzon-preview-actions{width:100%}#dalzon-document-preview .dalzon-preview-actions button{flex:1;padding:10px 6px;font-size:11px}}
+  `;
+  overlay.appendChild(style);
+  document.body.appendChild(overlay);
+
+  const frame = overlay.querySelector("iframe");
+  frame.srcdoc = html;
+  const close = () => overlay.remove();
+  overlay.querySelector("[data-preview-close]").addEventListener("click", close);
+  overlay.addEventListener("click", event => { if (event.target === overlay) close(); });
+  overlay.querySelector("[data-preview-print]").addEventListener("click", () => {
+    try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+    catch (error) { window.alert("L’impression n’a pas pu être lancée. Réessayez depuis le navigateur."); }
+  });
+  overlay.querySelector("[data-preview-pdf]").addEventListener("click", () => {
+    try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+    catch (error) { window.alert("Pour obtenir le PDF, utilisez Imprimer puis choisissez « Enregistrer au format PDF »."); }
+  });
+  const onKey = event => { if (event.key === "Escape") { close(); document.removeEventListener("keydown", onKey); } };
+  document.addEventListener("keydown", onKey);
 }
 
 function printStudentCard(studentId) {
@@ -1824,10 +1921,19 @@ function printStudentCard(studentId) {
   const school = getSchoolBranding();
   const cls = state.classes.find(item => String(item.id) === String(student.class_id)) || {};
   const logo = school.logo ? '<img src="' + escapeHTML(school.logo) + '" alt="Logo">' : "";
-  const photo = student.photo_url ? '<img src="' + escapeHTML(student.photo_url) + '" alt="Photo" style="width:90px;height:105px;object-fit:cover;border:1px solid #bbb">' : '<div style="width:90px;height:105px;border:1px solid #bbb;display:grid;place-items:center;color:#777">PHOTO</div>';
-  const body = '<div class="brand">' + logo + '<div><h1>' + escapeHTML(school.name) + '</h1><div class="muted">' + escapeHTML(school.address || school.city) + ' ' + escapeHTML(school.phone) + '</div><strong>CARTE D’ÉLÈVE</strong></div></div>' +
-    '<div style="display:flex;gap:18px;align-items:flex-start;border:2px solid #193b63;padding:16px;border-radius:10px">' + photo + '<div style="flex:1"><h2>' + escapeHTML(getStudentLabel(student)) + '</h2><p><b>Matricule :</b> ' + escapeHTML(student.matricule || "—") + '</p><p><b>Classe :</b> ' + escapeHTML(cls.name || cls.class_name || "—") + '</p><p><b>Année scolaire :</b> ' + escapeHTML(school.academicYear) + '</p><p><b>Date de naissance :</b> ' + escapeHTML(student.date_of_birth || "—") + '</p><p><b>Sexe :</b> ' + escapeHTML(student.sex || "—") + '</p></div></div><div class="signature"><div>Signature de l’élève</div><div>Cachet de l’établissement</div></div>';
-  openPrintDocument("Carte élève - " + getStudentLabel(student), body);
+  const photo = student.photo_url
+    ? '<img class="student-card-photo" src="' + escapeHTML(student.photo_url) + '" alt="Photo de l’élève">'
+    : '<div class="student-card-photo" style="display:grid;place-items:center;color:#64748b;background:#f1f5f9">PHOTO</div>';
+  const body = '<div class="brand">' + logo + '<div><h1>' + escapeHTML(school.name) +
+    '</h1><div class="muted">' + escapeHTML(school.address || school.city || "") + ' · ' + escapeHTML(school.phone || "") +
+    '</div><strong>CARTE D’ÉLÈVE</strong></div></div>' +
+    '<div class="student-card-layout">' + photo + '<div class="student-card-info"><h2>' + escapeHTML(getStudentLabel(student)) +
+    '</h2><p><b>Matricule :</b> ' + escapeHTML(student.matricule || "—") + '</p><p><b>Classe :</b> ' +
+    escapeHTML(cls.name || cls.class_name || "—") + '</p><p><b>Année :</b> ' + escapeHTML(school.academicYear || "—") +
+    '</p><p><b>Né(e) le :</b> ' + escapeHTML(student.date_of_birth || "—") + ' · <b>Sexe :</b> ' +
+    escapeHTML(student.sex || "—") + '</p></div></div>' +
+    '<div class="card-footer"><span>Document d’identification scolaire</span><span class="card-stamp">Cachet / Signature</span></div>';
+  openPrintDocument("Carte d’élève - " + getStudentLabel(student), body, "card");
 }
 
 
