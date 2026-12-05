@@ -1858,7 +1858,7 @@ function renderSchoolSettings() {
     return;
   }
   const logoPreview = school.logo_url ? '<img src="' + escapeHTML(school.logo_url) + '" alt="Logo actuel" style="width:76px;height:76px;object-fit:contain;background:#fff;border-radius:12px;padding:5px">' : "";
-  setContent(pageHeader("Mon établissement", "Le système reste DALZON SHULE ; les documents scolaires portent le nom et le logo de votre établissement.") +
+  setContent(pageHeader("Mon établissement", "Le système reste DALZON SHULE ; les documents scolaires portent le nom et le logo de votre établissement.", '<button class="btn btn-secondary" type="button" id="export-school-data"><i class="fa-solid fa-download"></i> Exporter toutes les données</button>') +
     '<div class="card"><form id="school-settings-form"><div class="form-grid">' +
     '<div><label class="form-label">Nom officiel de l’établissement</label><input class="app-input" name="name" required value="' + escapeHTML(school.name || "") + '"></div>' +
     '<div><label class="form-label">Nom court</label><input class="app-input" name="short_name" value="' + escapeHTML(school.short_name || "") + '"></div>' +
@@ -1872,6 +1872,7 @@ function renderSchoolSettings() {
     '<div><label class="form-label">Année scolaire</label><input class="app-input" name="current_academic_year" value="' + escapeHTML(school.current_academic_year || getCurrentAcademicYear()) + '" placeholder="2026-2027"></div>' +
     '</div><div style="margin-top:16px"><label class="form-label">Logo de l’établissement</label><input class="app-input" id="school-logo-file" type="file" accept="image/png,image/jpeg,image/webp"><div style="display:flex;align-items:center;gap:12px;margin-top:10px">' + logoPreview + '<span style="color:var(--muted);font-size:12px">Utilisé sur les reçus, cartes d’élèves, fiches et relevés de notes. Le bulletin conserve son modèle propre.</span></div></div>' +
     '<p id="school-settings-error" role="alert" style="display:none;color:#ff91a0;margin-top:12px"></p><p id="school-settings-success" role="status" style="display:none;color:#24d18b;margin-top:12px"></p><button class="btn btn-primary" type="submit" style="margin-top:14px"><i class="fa-solid fa-floppy-disk"></i> Enregistrer</button></form></div>');
+  getElement("export-school-data")?.addEventListener("click", exportSchoolData);
   getElement("school-settings-form")?.addEventListener("submit", async event => {
     event.preventDefault();
     const errorBox = getElement("school-settings-error");
