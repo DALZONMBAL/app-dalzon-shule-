@@ -195,14 +195,14 @@ WITH CHECK (
 
 -- The program-application function is an internal helper called by the
 -- SECURITY DEFINER trigger and refresh function, not a public RPC endpoint.
-DO $
+DO $$
 BEGIN
   IF to_regprocedure('public.dalzon_apply_program_to_class(uuid)') IS NOT NULL THEN
     EXECUTE 'REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM PUBLIC';
     EXECUTE 'REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM anon';
     EXECUTE 'REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM authenticated';
   END IF;
-END $;
+END $$;
 
 
 -- Student records must reference a class in the same school.
