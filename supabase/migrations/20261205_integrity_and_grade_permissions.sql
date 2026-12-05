@@ -48,6 +48,66 @@ WITH CHECK (
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.teacher_class_subjects TO authenticated;
 
+-- Attendance follows the same explicit teaching assignments.
+DROP POLICY IF EXISTS dalzon_attendance_select ON public.attendance;
+CREATE POLICY dalzon_attendance_select
+ON public.attendance FOR SELECT TO authenticated
+USING (
+  EXISTS (
+    SELECT 1 FROM public.students s
+    WHERE s.id = attendance.student_id
+      AND (
+        (
+          public.dalzon_my_role() IN ('admin','direction','secretariat','gestion')
+          AND s.school_id::text = public.dalzon_my_school_id()
+        )
+        OR s.user_id = auth.uid()
+        OR s.parent_user_id = auth.uid()
+        OR (
+          public.dalzon_my_role() = 'teacher'
+          AND EXISTS (
+            SELECT 1
+            FROM public.teacher_class_subjects tcs
+            JOIN public.teachers t ON t.id = tcs.teacher_id
+            WHERE t.user_id = auth.uid()
+              AND tcs.school_id::text = s.school_id::text
+              AND tcs.class_id = s.class_id
+          )
+        )
+      )
+  )
+);
+
+DROP POLICY IF EXISTS dalzon_attendance_insert ON public.attendance;
+CREATE POLICY dalzon_attendance_insert
+ON public.attendance FOR INSERT TO authenticated
+WITH CHECK (
+  public.dalzon_my_role() IN ('admin','direction','secretariat','teacher')
+  AND EXISTS (
+    SELECT 1 FROM public.students s
+    WHERE s.id = attendance.student_id
+      AND s.school_id::text = public.dalzon_my_school_id()
+      AND (
+        public.dalzon_my_role() <> 'teacher'
+        OR EXISTS (
+          SELECT 1
+          FROM public.teacher_class_subjects tcs
+          JOIN public.teachers t ON t.id = tcs.teacher_id
+          WHERE t.user_id = auth.uid()
+            AND tcs.school_id::text = s.school_id::text
+            AND tcs.class_id = s.class_id
+        )
+      )
+  )
+);
+
+-- The program-application function is an internal helper called by the
+-- SECURITY DEFINER trigger and refresh function, not a public RPC endpoint.
+REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM anon;
+REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM authenticated;
+
+
 -- Students: teacher visibility follows explicit class/subject assignments,
 -- while retaining the legacy classes.teacher_id assignment.
 DROP POLICY IF EXISTS dalzon_students_select ON public.students;
@@ -217,8 +277,13 @@ DECLARE
 BEGIN
   FOR rel IN
     SELECT * FROM (VALUES
+      ('profiles','school_id','schools','id','dalzon_fk_profiles_school'),
       ('classes','school_id','schools','id','dalzon_fk_classes_school'),
       ('classes','teacher_id','teachers','id','dalzon_fk_classes_teacher'),
+      ('courses','school_id','schools','id','dalzon_fk_courses_school'),
+      ('courses','class_id','classes','id','dalzon_fk_courses_class'),
+      ('courses','subject_id','subjects','id','dalzon_fk_courses_subject'),
+      ('courses','teacher_id','teachers','id','dalzon_fk_courses_teacher'),
       ('students','school_id','schools','id','dalzon_fk_students_school'),
       ('students','class_id','classes','id','dalzon_fk_students_class'),
       ('students','user_id','profiles','id','dalzon_fk_students_user'),
@@ -226,6 +291,8 @@ BEGIN
       ('teachers','school_id','schools','id','dalzon_fk_teachers_school'),
       ('teachers','user_id','profiles','id','dalzon_fk_teachers_user'),
       ('subjects','school_id','schools','id','dalzon_fk_subjects_school'),
+      ('documents','school_id','schools','id','dalzon_fk_documents_school'),
+      ('events','school_id','schools','id','dalzon_fk_events_school'),
       ('grades','school_id','schools','id','dalzon_fk_grades_school'),
       ('grades','student_id','students','id','dalzon_fk_grades_student'),
       ('grades','subject_id','subjects','id','dalzon_fk_grades_subject'),
