@@ -14,6 +14,13 @@ CREATE TABLE IF NOT EXISTS public.teacher_class_subjects (
   UNIQUE (school_id, class_id, subject_id, teacher_id)
 );
 
+ALTER TABLE public.teacher_class_subjects
+  ADD COLUMN IF NOT EXISTS school_id uuid,
+  ADD COLUMN IF NOT EXISTS class_id uuid,
+  ADD COLUMN IF NOT EXISTS subject_id uuid,
+  ADD COLUMN IF NOT EXISTS teacher_id uuid,
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+
 CREATE INDEX IF NOT EXISTS dalzon_tcs_teacher_class_subject_idx
   ON public.teacher_class_subjects (school_id, teacher_id, class_id, subject_id);
 
@@ -47,6 +54,60 @@ WITH CHECK (
 );
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.teacher_class_subjects TO authenticated;
+
+-- Basic school/class isolation. Read access is limited to the user's school;
+-- administrative writes cannot move a class into another school.
+ALTER TABLE public.schools ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS dalzon_schools_select ON public.schools;
+CREATE POLICY dalzon_schools_select
+ON public.schools FOR SELECT TO authenticated
+USING (id::text = public.dalzon_my_school_id());
+
+DROP POLICY IF EXISTS dalzon_schools_update ON public.schools;
+CREATE POLICY dalzon_schools_update
+ON public.schools FOR UPDATE TO authenticated
+USING (
+  public.dalzon_my_role() IN ('admin','direction')
+  AND id::text = public.dalzon_my_school_id()
+)
+WITH CHECK (
+  public.dalzon_my_role() IN ('admin','direction')
+  AND id::text = public.dalzon_my_school_id()
+);
+
+ALTER TABLE public.classes ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS dalzon_classes_select ON public.classes;
+CREATE POLICY dalzon_classes_select
+ON public.classes FOR SELECT TO authenticated
+USING (school_id::text = public.dalzon_my_school_id());
+
+DROP POLICY IF EXISTS dalzon_classes_insert ON public.classes;
+CREATE POLICY dalzon_classes_insert
+ON public.classes FOR INSERT TO authenticated
+WITH CHECK (
+  public.dalzon_my_role() IN ('admin','direction','secretariat')
+  AND school_id::text = public.dalzon_my_school_id()
+);
+
+DROP POLICY IF EXISTS dalzon_classes_update ON public.classes;
+CREATE POLICY dalzon_classes_update
+ON public.classes FOR UPDATE TO authenticated
+USING (
+  public.dalzon_my_role() IN ('admin','direction','secretariat')
+  AND school_id::text = public.dalzon_my_school_id()
+)
+WITH CHECK (
+  public.dalzon_my_role() IN ('admin','direction','secretariat')
+  AND school_id::text = public.dalzon_my_school_id()
+);
+
+DROP POLICY IF EXISTS dalzon_classes_delete ON public.classes;
+CREATE POLICY dalzon_classes_delete
+ON public.classes FOR DELETE TO authenticated
+USING (
+  public.dalzon_my_role() IN ('admin','direction')
+  AND school_id::text = public.dalzon_my_school_id()
+);
 
 -- Attendance follows the same explicit teaching assignments.
 DROP POLICY IF EXISTS dalzon_attendance_select ON public.attendance;
