@@ -62,7 +62,21 @@ WHERE n.nspname = 'public'
   )
 ORDER BY c.relname;
 
--- 4) Count legacy orphan links. Non-zero values identify records to repair;
+
+-- 4) Inspect every active policy. Multiple permissive policies are combined
+-- with OR, so this list is needed to detect older broad policies.
+SELECT schemaname, tablename, policyname, roles, cmd, qual, with_check
+FROM pg_policies
+WHERE schemaname = 'public'
+  AND tablename IN (
+    'schools','profiles','classes','students','teachers','subjects',
+    'courses','grades','attendance','payments','teacher_class_subjects',
+    'bulletin_class_subjects','bulletin_school_settings',
+    'bulletin_student_assessments'
+  )
+ORDER BY tablename, policyname;
+
+-- 5) Count legacy orphan links. Non-zero values identify records to repair;
 -- no records are deleted by this audit.
 SELECT 'students.class_id -> classes.id' AS relationship, count(*) AS orphan_rows
 FROM public.students s
