@@ -314,7 +314,8 @@ function hasPermission(route) {
       "student",
       "parent",
       "gestion"
-    ]
+    ],
+    "school-settings": ["direction"]
   };
 
   return (
@@ -633,7 +634,8 @@ function navigate(route) {
     classes: "Classes",
     subjects: "Matières",
     payments: "Paiements",
-    profile: "Mon profil"
+    profile: "Mon profil",
+    "school-settings": "Mon établissement"
   };
 
   updatePageTitle(
@@ -696,6 +698,10 @@ function navigate(route) {
 
     case "profile":
       renderProfile();
+      break;
+
+    case "school-settings":
+      renderSchoolSettings();
       break;
 
     default:
