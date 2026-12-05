@@ -1815,7 +1815,7 @@ function renderSchoolSettings() {
   const schoolId = getCurrentSchoolId();
   const school = state.schools.find(item => String(item.id) === String(schoolId)) || {};
   if (!schoolId || !school.id) {
-    setContent(pageHeader("Mon établissement", "Aucun établissement n'est associé à ce compte.") + '<div class="card">Demandez à l'administrateur de rattacher votre compte à un établissement.</div>');
+    setContent(pageHeader("Mon établissement", "Aucun établissement n'est associé à ce compte.") + '<div class="card">Demandez à l’administrateur de rattacher votre compte à un établissement.</div>');
     return;
   }
   const logoPreview = school.logo_url ? '<img src="' + escapeHTML(school.logo_url) + '" alt="Logo actuel" style="width:76px;height:76px;object-fit:contain;background:#fff;border-radius:12px;padding:5px">' : "";
