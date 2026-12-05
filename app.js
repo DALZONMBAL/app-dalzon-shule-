@@ -1859,7 +1859,7 @@ function renderSchoolSettings() {
     try {
       const file = getElement("school-logo-file")?.files?.[0];
       if (file) {
-        if (!/^image\\/(png|jpeg|webp)$/.test(file.type) || file.size > 3 * 1024 * 1024) throw new Error("Choisissez un logo PNG, JPG ou WEBP de 3 Mo maximum.");
+        if (!["image/png","image/jpeg","image/webp"].includes(file.type) || file.size > 3 * 1024 * 1024) throw new Error("Choisissez un logo PNG, JPG ou WEBP de 3 Mo maximum.");
         const extension = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
         const path = String(schoolId) + "/logo-" + Date.now() + "." + extension;
         const upload = await getSupabase().storage.from("school-logos").upload(path, file, {upsert:true, contentType:file.type});
