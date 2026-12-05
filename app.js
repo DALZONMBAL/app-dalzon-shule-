@@ -2089,8 +2089,8 @@ function renderBulletins() {
   };
 
   setContent(pageHeader("Bulletins scolaires","Modèle officiel adapté à la classe et à l’année scolaire de l’établissement.")+'<style>'+css+'</style>'+
-    '<div class="card no-print" style="margin-bottom:16px"><form id="bulletin-filter-form"><div class="bulletin-config-grid"><div><label class="form-label">Classe</label><select class="app-input" id="bulletin-class" '+(personal?'disabled':'required')+'>'+(personal?'<option value="'+escapeHTML(students[0]?.class_id||"")+'">'+escapeHTML(classes.find(c=>String(c.id)===String(students[0]?.class_id))?.name||"Ma classe")+'</option>':'<option value="">Choisir une classe</option>'+classOptions)+'</select></div><div><label class="form-label">Rechercher l’élève</label><input class="app-input" id="bulletin-student-search" type="search" placeholder="Nom, prénom ou matricule" disabled></div><div><label class="form-label">Élève</label><select class="app-input" id="bulletin-student" disabled required><option value="">Choisissez d’abord une classe</option></select></div><div><label class="form-label">Année scolaire</label><input class="app-input" id="bulletin-year" value="'+escapeHTML(year)+'" '+(personal?'readonly':'')+' required></div></div><div class="bulletin-actions"><button class="btn" type="button" id="bulletin-print" disabled><i class="fa-solid fa-print"></i> Imprimer</button><button class="btn btn-primary" type="button" id="bulletin-pdf" disabled><i class="fa-solid fa-file-pdf"></i> Télécharger PDF</button></div></form></div>'+
-    (canConfigure?'<details class="card no-print" style="margin-bottom:16px"><summary style="cursor:pointer;font-weight:700">Paramètres avancés du bulletin (administration)</summary><div style="margin-top:16px"><div class="card" style="margin-bottom:16px"><h3>Appréciations et décision du conseil</h3><form id="bulletin-assessment-form"><div class="bulletin-config-grid"><div><label class="form-label">Classe</label><select class="app-input" id="bulletin-assessment-class" required><option value="">Choisir une classe</option>'+classOptions+'</select></div><div><label class="form-label">Élève</label><select class="app-input" id="bulletin-assessment-student" name="student_id" required disabled><option value="">Choisir d’abord une classe</option></select></div><div><label class="form-label">Année scolaire</label><input class="app-input" name="academic_year" value="'+escapeHTML(year)+'" required></div><div><label class="form-label">Application</label><input class="app-input" name="application"></div><div><label class="form-label">Conduite</label><input class="app-input" name="conduct"></div><div><label class="form-label">Décision</label><select class="app-input" name="decision"><option value="">Non définie</option><option value="PASSE">PASSE</option><option value="DOUBLE">DOUBLE</option><option value="REPECHAGE">REPÊCHAGE</option></select></div><div><label class="form-label">Note de repêchage</label><input class="app-input" name="repechage_note"></div></div><button class="btn btn-primary" style="margin-top:12px">Enregistrer l’appréciation</button></form></div><div class="card no-print" style="margin-bottom:16px"><h3>Paramètres de l’école</h3><form id="bulletin-school-form"><div class="bulletin-config-grid"><div><label class="form-label">Année scolaire active</label><input class="app-input" name="year" value="'+escapeHTML(year)+'" required></div><div><label class="form-label">Province éducationnelle</label><input class="app-input" name="province" value="'+escapeHTML(bulletinMeta.province_educationnelle)+'"></div><div><label class="form-label">Ville</label><input class="app-input" name="city" value="'+escapeHTML(bulletinMeta.city)+'"></div><div><label class="form-label">Commune / territoire</label><input class="app-input" name="commune" value="'+escapeHTML(bulletinMeta.commune)+'"></div><div><label class="form-label">Code de l’école</label><input class="app-input" name="code" value="'+escapeHTML(bulletinMeta.school_code)+'"></div><div><label class="form-label">URL de l’emblème officiel du ministère</label><input class="app-input" name="ministry_emblem_url" type="url" value="'+escapeHTML(bulletinMeta.ministry_emblem_url)+'"></div><div><label class="form-label">URL du sceau de l’école</label><input class="app-input" name="seal_url" type="url" value="'+escapeHTML(bulletinMeta.seal_url)+'"></div></div><button class="btn btn-primary" style="margin-top:12px">Enregistrer</button></form><hr style="margin:18px 0;border-color:var(--border)"><h3>Programme par classe</h3><form id="bulletin-subject-form"><div class="bulletin-config-grid"><div><label class="form-label">Classe</label><select class="app-input" name="class_id" required><option value="">Choisir</option>'+classOptions+'</select></div><div><label class="form-label">Matière de la base Notes (facultatif)</label><select class="app-input" name="subject_id"><option value="">Lier plus tard par nom</option>'+filterBySchool(state.subjects).map(x=>'<option value="'+escapeHTML(x.id)+'">'+escapeHTML(x.name||x.title||"Matière")+'</option>').join("")+'</select></div><div><label class="form-label">Branche affichée</label><input class="app-input" name="subject_name" required></div><div><label class="form-label">Domaine</label><input class="app-input" name="domain_name" value="DOMAINE DES SCIENCES" required></div><div><label class="form-label">Sous-domaine</label><input class="app-input" name="subdomain_name"></div><div><label class="form-label">Max travaux par période S1</label><input class="app-input" name="max_work_s1" type="number" value="30" min="0" required></div><div><label class="form-label">Max examen S1</label><input class="app-input" name="max_exam_s1" type="number" value="60" min="0" required></div><div><label class="form-label">Max travaux par période S2</label><input class="app-input" name="max_work_s2" type="number" value="30" min="0" required></div><div><label class="form-label">Max examen S2</label><input class="app-input" name="max_exam_s2" type="number" value="60" min="0" required></div></div><button class="btn btn-primary" style="margin-top:12px">Ajouter la branche</button></form></div></div></details>':'')+'<div id="bulletin-preview"></div>');
+    '<div class="card no-print" style="margin-bottom:16px"><form id="bulletin-filter-form"><div class="bulletin-config-grid"><div><label class="form-label">Classe</label><select class="app-input" id="bulletin-class" '+(personal?'disabled':'required')+'>'+(personal?'<option value="'+escapeHTML(students[0]?.class_id||"")+'">'+escapeHTML(classes.find(c=>String(c.id)===String(students[0]?.class_id))?.name||"Ma classe")+'</option>':'<option value="">1. Choisir une classe</option>'+classOptions)+'</select></div><div><label class="form-label">Rechercher un élève de cette classe</label><input class="app-input" id="bulletin-student-search" type="search" placeholder="Nom, prénom ou matricule" disabled></div><div><label class="form-label">Élève</label><select class="app-input" id="bulletin-student" disabled required><option value="">2. Choisissez un élève</option></select></div><div><label class="form-label">Année scolaire</label><input class="app-input" id="bulletin-year" value="'+escapeHTML(year)+'" '+(personal?'readonly':'')+' required></div></div><div class="bulletin-actions"><button class="btn" type="button" id="bulletin-print" disabled><i class="fa-solid fa-print"></i> Imprimer</button><button class="btn btn-primary" type="button" id="bulletin-pdf" disabled><i class="fa-solid fa-file-pdf"></i> Télécharger PDF</button></div></form></div>'+
+    '<div id="bulletin-preview"></div>');
 
   const classSelect=getElement("bulletin-class"),studentSelect=getElement("bulletin-student"),studentSearch=getElement("bulletin-student-search"),preview=getElement("bulletin-preview");
   const printBtn=getElement("bulletin-print"),pdfBtn=getElement("bulletin-pdf");
@@ -3761,7 +3761,9 @@ function setupMobileMenu() {
   const mobileMenu = getElement("mobile-menu");
   const sidebar = getElement("sidebar");
   const backdrop = getElement("sidebar-backdrop");
-  if (!mobileMenu || !sidebar) return;
+  if (!mobileMenu || !sidebar || mobileMenu.dataset.menuBound === "true") return;
+  mobileMenu.dataset.menuBound = "true";
+
   const closeMenu = () => {
     sidebar.classList.remove("open");
     backdrop?.classList.remove("open");
@@ -3774,18 +3776,26 @@ function setupMobileMenu() {
     mobileMenu.setAttribute("aria-expanded", "true");
     mobileMenu.setAttribute("aria-label", "Fermer le menu");
   };
-  mobileMenu.onclick = event => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (sidebar.classList.contains("open")) closeMenu();
-    else openMenu();
-  };
-  if (backdrop) backdrop.onclick = closeMenu;
-  sidebar.querySelectorAll("[data-route], [data-action='logout']").forEach(item => {
-    item.addEventListener("click", closeMenu);
+
+  // Capture-phase delegation makes the three-dot control reliable on touch screens.
+  document.addEventListener("click", event => {
+    const trigger = event.target?.closest?.("#mobile-menu");
+    if (trigger) {
+      event.preventDefault();
+      event.stopPropagation();
+      sidebar.classList.contains("open") ? closeMenu() : openMenu();
+      return;
+    }
+    if (event.target === backdrop) closeMenu();
+    if (sidebar.contains(event.target) && event.target.closest("[data-route], [data-action='logout']")) closeMenu();
+  }, true);
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeMenu();
   });
-  document.addEventListener("keydown", event => { if (event.key === "Escape") closeMenu(); });
-  window.addEventListener("resize", () => { if (window.innerWidth > 900) closeMenu(); });
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 900) closeMenu();
+  });
 }
 
 /* =========================================================
