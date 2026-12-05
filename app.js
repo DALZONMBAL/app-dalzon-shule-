@@ -2636,7 +2636,12 @@ function canRecordAttendance() {
 
 function renderAttendance() {
   const personalView = isStudent() || isParent();
-  const students = getVisibleStudents();
+  const assignment = isTeacher() ? getTeacherAssignments() : null;
+  const students = isTeacher()
+    ? getVisibleStudents().filter(student => assignment.classIds.has(String(student.class_id)))
+    : getVisibleStudents();
+  const classes = filterBySchool(state.classes).filter(cls => !isTeacher() || assignment.classIds.has(String(cls.id)));
+  const classOptions = classes.map(cls => '<option value="' + escapeHTML(cls.id) + '">' + escapeHTML(cls.name || cls.class_name || "Classe") + '</option>').join("");
   const visibleStudentIds = new Set(students.map(student => String(student.id)));
   const attendance = filterBySchool(state.attendance).filter(item =>
     !personalView || visibleStudentIds.has(String(item.student_id || ""))
@@ -2656,16 +2661,9 @@ function renderAttendance() {
         ${students.length ? `
           <form id="attendance-form">
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px">
-              <div>
-                <label class="form-label" for="attendance-student">Élève</label>
-                <select class="app-input" id="attendance-student" name="student_id" required>
-                  <option value="">Choisir un élève</option>
-                  ${students.map(student => {
-                    const label = [student.first_name,student.last_name].filter(Boolean).join(" ") || student.name || student.matricule || "Élève";
-                    return `<option value="${escapeHTML(student.id)}">${escapeHTML(label)}</option>`;
-                  }).join("")}
-                </select>
-              </div>
+              <div><label class="form-label" for="attendance-class">Classe</label><select class="app-input" id="attendance-class" required><option value="">1. Choisir une classe</option>${classOptions}</select></div>
+              <div><label class="form-label" for="attendance-student-search">Rechercher l'élève</label><input class="app-input" id="attendance-student-search" type="search" placeholder="Nom ou matricule" disabled></div>
+              <div><label class="form-label" for="attendance-student">Élève</label><select class="app-input" id="attendance-student" name="student_id" required disabled><option value="">2. Choisir un élève</option></select></div>
               <div>
                 <label class="form-label" for="attendance-date">Date</label>
                 <input class="app-input" id="attendance-date" type="date" name="date" value="${todayValue}" required>
@@ -2725,6 +2723,23 @@ function renderAttendance() {
     </div>
   `);
 
+  const classSelect = getElement("attendance-class");
+  const studentSelect = getElement("attendance-student");
+  const studentSearch = getElement("attendance-student-search");
+  const fillAttendanceStudents = () => {
+    if (!studentSelect) return;
+    const classId = String(classSelect?.value || "");
+    const query = String(studentSearch?.value || "").trim().toLocaleLowerCase("fr");
+    const list = students.filter(student => String(student.class_id) === classId)
+      .filter(student => (getStudentLabel(student) + " " + (student.matricule || "")).toLocaleLowerCase("fr").includes(query));
+    studentSelect.innerHTML = '<option value="">Choisir un élève (' + list.length + ')</option>' +
+      list.map(student => '<option value="' + escapeHTML(student.id) + '">' + escapeHTML(getStudentLabel(student)) + '</option>').join("");
+    studentSelect.disabled = !classId || !list.length;
+    if (studentSearch) studentSearch.disabled = !classId;
+  };
+  classSelect?.addEventListener("change", () => { if (studentSearch) studentSearch.value = ""; fillAttendanceStudents(); });
+  studentSearch?.addEventListener("input", fillAttendanceStudents);
+
   const form = getElement("attendance-form");
   if (form) form.addEventListener("submit", async event => {
     event.preventDefault();
@@ -2749,7 +2764,15 @@ async function saveAttendance(form) {
     return;
   }
 
-  const payload = { student_id: studentId, date, status, note: note || null };
+  const student = getVisibleStudents().find(item => String(item.id) === studentId);
+  const payload = {
+    student_id: studentId,
+    class_id: student?.class_id || null,
+    date,
+    status,
+    note: note || null,
+    recorded_by: currentProfile?.id || currentUser?.id || null
+  };
   const schoolId = getCurrentSchoolId();
   if (schoolId) payload.school_id = schoolId;
 
