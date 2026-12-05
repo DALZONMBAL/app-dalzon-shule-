@@ -1772,8 +1772,11 @@ function exportStudentRecord(studentId) {
     attendance: filterBySchool(state.attendance).filter(item => String(item.student_id) === id),
     payments: filterBySchool(state.payments).filter(item => String(item.student_id) === id),
     teacher_assignments: filterBySchool(state.teacher_class_subjects).filter(item => String(item.class_id) === String(student.class_id)),
+    teachers: filterBySchool(state.teachers).filter(teacher => filterBySchool(state.teacher_class_subjects).some(item => String(item.class_id) === String(student.class_id) && String(item.teacher_id) === String(teacher.id))),
+    subjects: filterBySchool(state.subjects).filter(subject => filterBySchool(state.teacher_class_subjects).some(item => String(item.class_id) === String(student.class_id) && String(item.subject_id) === String(subject.id)) || filterBySchool(state.grades).some(item => String(item.student_id) === id && String(item.subject_id) === String(subject.id))),
     class_subjects: filterBySchool(state.bulletin_class_subjects).filter(item => String(item.class_id) === String(student.class_id)),
-    bulletin_assessments: filterBySchool(state.bulletin_student_assessments).filter(item => String(item.student_id) === id)
+    bulletin_assessments: filterBySchool(state.bulletin_student_assessments).filter(item => String(item.student_id) === id),
+    account_profile: filterBySchool(state.profiles).find(profile => String(profile.id) === String(student.user_id || student.profile_id || "")) || null
   };
   downloadJson("dossier-eleve-" + (student.matricule || id) + ".json", payload);
 }
@@ -3806,7 +3809,7 @@ function renderPayments() {
             const status = String(payment.status || payment.statut || "").toLowerCase();
             const success = status.includes("paid") || status.includes("payé") || status.includes("complete");
             const label = payment.student_name || (student ? getStudentLabel(student) : payment.student_id || "—");
-            return `<tr><td>${escapeHTML(label)}</td><td>${escapeHTML(payment.fee_label || "Frais scolaires")}</td><td>${escapeHTML(payment.amount ?? "—")}</td><td>${escapeHTML(payment.currency || "—")}</td><td><span class="badge ${success ? "badge-success" : "badge-warning"}">${escapeHTML(payment.status || payment.statut || "—")}</span></td><td>${formatDate(payment.paid_at || payment.created_at || payment.date)}</td><td><button class="btn" type="button" data-payment-receipt="${escapeHTML(payment.id)}"><i class="fa-solid fa-print"></i> Reçu</button></td></tr>`;
+            return `<tr><td>${escapeHTML(label)}</td><td>${escapeHTML(payment.fee_label || "Frais scolaires")}</td><td>${escapeHTML(payment.amount ?? "—")}</td><td>${escapeHTML(payment.currency || "—")}</td><td><span class="badge ${success ? "badge-success" : "badge-warning"}">${escapeHTML(payment.status || payment.statut || "—")}</span></td><td>${formatDate(payment.paid_at || payment.created_at || payment.date)}</td><td>${success ? `<button class="btn" type="button" data-payment-receipt="${escapeHTML(payment.id)}"><i class="fa-solid fa-print"></i> Reçu</button>` : "En attente"}</td></tr>`;
           }).join("")}</tbody>
         </table></div>
       ` : emptyState("fa-solid fa-wallet","Aucun paiement","Les paiements autorisés pour votre compte apparaîtront ici.")}
