@@ -106,9 +106,9 @@ WITH CHECK (
 DO $
 BEGIN
   IF to_regprocedure('public.dalzon_apply_program_to_class(uuid)') IS NOT NULL THEN
-    REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM PUBLIC;
-    REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM anon;
-    REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM authenticated;
+    EXECUTE 'REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM PUBLIC';
+    EXECUTE 'REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM anon';
+    EXECUTE 'REVOKE ALL ON FUNCTION public.dalzon_apply_program_to_class(uuid) FROM authenticated';
   END IF;
 END $;
 
