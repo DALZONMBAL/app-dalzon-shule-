@@ -711,11 +711,9 @@ function navigate(route) {
     const sidebar =
       getElement("sidebar");
 
-    if (sidebar) {
-      sidebar.classList.remove(
-        "open"
-      );
-    }
+    if (sidebar) sidebar.classList.remove("open");
+    getElement("sidebar-backdrop")?.classList.remove("open");
+    getElement("mobile-menu")?.setAttribute("aria-expanded", "false");
   }
 }
 
@@ -3694,32 +3692,31 @@ function setupMobileMenu() {
   const mobileMenu = getElement("mobile-menu");
   const sidebar = getElement("sidebar");
   const backdrop = getElement("sidebar-backdrop");
-  if (!mobileMenu || !sidebar || mobileMenu.dataset.dalzonReady === "true") return;
-  mobileMenu.dataset.dalzonReady = "true";
-
+  if (!mobileMenu || !sidebar) return;
   const closeMenu = () => {
     sidebar.classList.remove("open");
     backdrop?.classList.remove("open");
     mobileMenu.setAttribute("aria-expanded", "false");
+    mobileMenu.setAttribute("aria-label", "Ouvrir le menu");
   };
-  const toggleMenu = event => {
-    event?.stopPropagation();
-    const isOpen = sidebar.classList.toggle("open");
-    backdrop?.classList.toggle("open", isOpen);
-    mobileMenu.setAttribute("aria-expanded", String(isOpen));
+  const openMenu = () => {
+    sidebar.classList.add("open");
+    backdrop?.classList.add("open");
+    mobileMenu.setAttribute("aria-expanded", "true");
+    mobileMenu.setAttribute("aria-label", "Fermer le menu");
   };
-
-  mobileMenu.addEventListener("click", toggleMenu);
-  backdrop?.addEventListener("click", closeMenu);
+  mobileMenu.onclick = event => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (sidebar.classList.contains("open")) closeMenu();
+    else openMenu();
+  };
+  if (backdrop) backdrop.onclick = closeMenu;
   sidebar.querySelectorAll("[data-route], [data-action='logout']").forEach(item => {
     item.addEventListener("click", closeMenu);
   });
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape") closeMenu();
-  });
-  window.addEventListener("resize", () => {
-    if (window.innerWidth > 900) closeMenu();
-  });
+  document.addEventListener("keydown", event => { if (event.key === "Escape") closeMenu(); });
+  window.addEventListener("resize", () => { if (window.innerWidth > 900) closeMenu(); });
 }
 
 /* =========================================================
