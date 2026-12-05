@@ -2441,7 +2441,10 @@ function renderBulletins() {
       max_work_s1:Number(item.max_work_s1||0),
       max_exam_s1:Number(item.max_exam_s1||0),
       max_work_s2:Number(item.max_work_s2||0),
-      max_exam_s2:Number(item.max_exam_s2||0)
+      max_exam_s2:Number(item.max_exam_s2||0),
+      maxima_verified:item.maxima_verified===true,
+      source_title:item.source_title||"",
+      source_url:item.source_url||""
     }));
 
     const ids=new Set(filterBySchool(state.courses)
@@ -2535,12 +2538,55 @@ function renderBulletins() {
     if(studentSearch)studentSearch.disabled=!classId||personal;
     if(!personal)studentSelect.value="";
   };
+  const showMaximaSetup=pending=>{
+    if(!preview)return;
+    const sourceLinks=[...new Set(pending.map(item=>item.source_url).filter(Boolean))];
+    const sourceHTML=sourceLinks.map((url,index)=>'<a href="'+escapeHTML(url)+'" target="_blank" rel="noopener noreferrer">Consulter la source officielle '+(index+1)+'</a>').join(" · ");
+    const fields=[["max_work_s1","Max. travaux S1"],["max_exam_s1","Max. examen S1"],["max_work_s2","Max. travaux S2"],["max_exam_s2","Max. examen S2"]];
+    const rows=pending.map(item=>'<tr><td><strong>'+escapeHTML(item.subject_name||item.name||"Branche")+'</strong><small style="display:block;color:#64748b">'+escapeHTML(item.domain_name||"")+(item.subdomain_name?" · "+escapeHTML(item.subdomain_name):"")+'</small></td>'+fields.map(([key,label])=>'<td><label class="sr-only">'+label+'</label><input class="app-input" style="min-width:92px;padding:8px" type="number" min="0.01" step="0.01" required data-maxima-subject="'+escapeHTML(item.id)+'" data-maxima-field="'+key+'" value="'+(Number(item[key])>0?escapeHTML(item[key]):"")+'" placeholder="À définir"></td>').join("")+'</tr>').join("");
+    preview.innerHTML='<section class="card" style="background:#fff;color:#172033;border:1px solid #cbd5e1"><div style="border-left:4px solid #d97706;padding:10px 14px;background:#fff7ed;margin-bottom:14px"><h3 style="margin:0 0 5px;color:#92400e">Programme chargé — barèmes à confirmer</h3><p style="margin:0;color:#78350f;font-size:13px">Les matières officielles sont disponibles, mais le programme consulté ne fixe pas les maxima de cotation du bulletin. Pour éviter des totaux faux, aucun bulletin ne sera calculé avant la confirmation des quatre maxima par branche.</p></div><p style="font-size:13px;margin-bottom:10px"><strong>'+pending.length+' branche(s)</strong> attendent leur barème. La direction peut saisir les maxima utilisés par l’établissement, à partir du document de cotation validé.</p>'+(sourceHTML?'<p style="font-size:12px;margin-bottom:12px">'+sourceHTML+'</p>':"")+(canConfigure?'<form id="bulletin-maxima-form"><div class="table-container" style="border-color:#cbd5e1"><table style="min-width:780px;background:#fff;color:#172033"><thead><tr><th>Branche</th>'+fields.map(([key,label])=>'<th>'+label+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody></table></div><button class="btn btn-primary" type="submit" style="margin-top:14px">Enregistrer les barèmes</button></form>':'<p style="font-size:13px;color:#64748b">Demandez à la direction ou au secrétariat de confirmer les maxima avant l’impression.</p>')+'</section>';
+    [printBtn,pdfBtn].forEach(button=>{if(button)button.disabled=true;});
+    const form=getElement("bulletin-maxima-form");
+    form?.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const submit=form.querySelector('button[type="submit"]');
+      if(submit){submit.disabled=true;submit.textContent="Enregistrement…";}
+      try{
+        const values=new Map();
+        form.querySelectorAll("[data-maxima-subject]").forEach(input=>{
+          const id=String(input.dataset.maximaSubject),field=String(input.dataset.maximaField);
+          if(!values.has(id))values.set(id,{});
+          values.get(id)[field]=Number(String(input.value||"").replace(",","."));
+        });
+        const updates=pending.map(item=>{
+          const value=values.get(String(item.id))||{};
+          for(const [key] of fields){if(!Number.isFinite(value[key])||value[key]<=0)throw new Error("Complétez les quatre maxima pour "+(item.subject_name||"chaque branche")+".");}
+          const payload={...value,maxima_verified:true};
+          if(String(item.id).startsWith("catalog-")){
+            return getSupabase().from("bulletin_class_subjects").insert({school_id:schoolId,class_id:activeClass.id,subject_id:item.subject_id||null,subject_name:item.subject_name,domain_name:item.domain_name||"BRANCHES",subdomain_name:item.subdomain_name||"",display_order:Number(item.display_order||0),...payload});
+          }
+          return getSupabase().from("bulletin_class_subjects").update(payload).eq("id",item.id).eq("school_id",schoolId);
+        });
+        const results=await Promise.all(updates);
+        const failed=results.find(result=>result.error);
+        if(failed)throw failed.error;
+        await loadData();
+        activeSubjects=subjectsFor(activeClass.id);
+        build();
+      }catch(error){
+        alert("Impossible d’enregistrer les barèmes : "+(error.message||error));
+        if(submit){submit.disabled=false;submit.textContent="Enregistrer les barèmes";}
+      }
+    });
+  };
   const build=()=>{
     const classId=String(classSelect?.value||students[0]?.class_id||""),studentId=String(personal?students[0]?.id:studentSelect?.value||"");
     activeStudent=students.find(st=>String(st.id)===studentId)||null;activeClass=classes.find(cl=>String(cl.id)===classId)||null;activeYear=String(getElement("bulletin-year")?.value||year).trim();
     if(!activeStudent||!activeClass||String(activeStudent.class_id)!==String(activeClass.id)){resetPreview("Choisissez une classe puis un élève de cette classe.");return;}
     activeSubjects=subjectsFor(activeClass.id);
     if(!activeSubjects.length){resetPreview("Le programme de cette classe doit être configuré avant de générer le bulletin.");if(preview)preview.innerHTML=emptyState("fa-solid fa-book","Programme non configuré","Aucune branche n’est encore associée à cette classe.");return;}
+    const pending=activeSubjects.filter(item=>item.maxima_verified===false||["max_work_s1","max_exam_s1","max_work_s2","max_exam_s2"].some(key=>!(Number(item[key])>0)));
+    if(pending.length){showMaximaSetup(pending);return;}
     preview.innerHTML=makePaper(activeStudent,activeClass,activeYear,activeSubjects);[printBtn,pdfBtn].forEach(button=>{if(button)button.disabled=false;});
   };
   if(classSelect&&!personal)classSelect.addEventListener("change",()=>{if(studentSearch)studentSearch.value="";fillStudents();resetPreview("Choisissez maintenant un élève de cette classe.");});
