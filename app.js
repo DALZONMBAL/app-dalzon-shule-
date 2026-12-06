@@ -3496,7 +3496,9 @@ function renderClasses() {
                   ${escapeHTML(cls.name || cls.class_name || "Classe")}
                 </h3>
                 <p style="color:var(--muted);font-size:12px;">
-                  ${cls.level ? `Niveau : ${escapeHTML(cls.level)}` : "Classe scolaire"}
+                  ${cls.grade_level ? `Année : ${escapeHTML(cls.grade_level)}` : (cls.level ? `Niveau : ${escapeHTML(cls.level)}` : "Classe scolaire")}
+                  ${cls.section ? ` · Section : ${escapeHTML(cls.section)}` : ""}
+                  ${cls.option_name ? ` · Option : ${escapeHTML(cls.option_name)}` : ""}
                 </p>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:15px;">
                   <button class="btn btn-secondary" type="button" data-print-class-roster="${escapeHTML(cls.id)}"><i class="fa-solid fa-print"></i> Fiche de classe</button>
@@ -3566,12 +3568,10 @@ function renderClassForm(existingClass = null) {
               placeholder="Ex. 1ère scientifique">
           </div>
           <div>
-            <label class="form-label">Cycle d'enseignement</label>
+            <label class="form-label">Cycle / filière secondaire</label>
             <select class="app-input" name="education_level" required>
               <option value="">Choisir le cycle</option>
-              <option value="prescolaire" ${existingClass?.education_level === "prescolaire" ? "selected" : ""}>Préscolaire</option>
-              <option value="primaire" ${existingClass?.education_level === "primaire" ? "selected" : ""}>Primaire</option>
-              <option value="secondaire_general" ${existingClass?.education_level === "secondaire_general" ? "selected" : ""}>Secondaire général (7e-8e EB)</option>
+              <option value="secondaire_general" ${existingClass?.education_level === "secondaire_general" ? "selected" : ""}>Cycle terminal de l'éducation de base (7e-8e)</option>
               <option value="humanites_generales" ${existingClass?.education_level === "humanites_generales" ? "selected" : ""}>Humanités générales</option>
               <option value="humanites_techniques" ${existingClass?.education_level === "humanites_techniques" ? "selected" : ""}>Humanités techniques</option>
               <option value="humanites_professionnelles" ${existingClass?.education_level === "humanites_professionnelles" ? "selected" : ""}>Humanités professionnelles</option>
@@ -3579,9 +3579,16 @@ function renderClassForm(existingClass = null) {
           </div>
           <div>
             <label class="form-label">Année / niveau de classe</label>
-            <input class="app-input" name="grade_level" maxlength="60" required
-              value="${escapeHTML(existingClass?.grade_level || "")}"
-              placeholder="Ex. 1H, 2H, 3H, 4H, 7EB, 6P">
+            <select class="app-input" name="grade_level" required>
+              <option value="">Choisir l'année</option>
+              <option value="7EB" data-cycle="secondaire_general" ${existingClass?.grade_level === "7EB" ? "selected" : ""}>7e année de l'éducation de base (1re secondaire)</option>
+              <option value="8EB" data-cycle="secondaire_general" ${existingClass?.grade_level === "8EB" ? "selected" : ""}>8e année de l'éducation de base (2e secondaire)</option>
+              <option value="1H" data-cycle="humanites" ${existingClass?.grade_level === "1H" ? "selected" : ""}>1re année des humanités (3e secondaire)</option>
+              <option value="2H" data-cycle="humanites" ${existingClass?.grade_level === "2H" ? "selected" : ""}>2e année des humanités (4e secondaire)</option>
+              <option value="3H" data-cycle="humanites" ${existingClass?.grade_level === "3H" ? "selected" : ""}>3e année des humanités (5e secondaire)</option>
+              <option value="4H" data-cycle="humanites" ${existingClass?.grade_level === "4H" ? "selected" : ""}>4e année des humanités (6e secondaire)</option>
+            </select>
+            <small style="display:block;color:var(--muted);margin-top:5px">Les années 7EB et 8EB sont réservées au cycle terminal de l'éducation de base ; 1H à 4H aux humanités.</small>
           </div>
           <div>
             <label class="form-label">Section</label>
@@ -3597,9 +3604,9 @@ function renderClassForm(existingClass = null) {
           </div>
           <div>
             <label class="form-label">Version du programme</label>
-            <input class="app-input" name="curriculum_version" maxlength="40"
+            <input class="app-input" name="curriculum_version" maxlength="40" readonly
               value="${escapeHTML(existingClass?.curriculum_version || "RDC-2026-2027")}"
-              placeholder="RDC-2026-2027">
+              aria-label="Version du programme national">
           </div>
           <div>
             <label class="form-label">Niveau / description interne</label>
@@ -3630,10 +3637,31 @@ function renderClassForm(existingClass = null) {
   });
 
   const form = getElement("class-form");
-  if (form) form.addEventListener("submit", async event => {
-    event.preventDefault();
-    await saveClass(form, existingClass);
-  });
+  if (form) {
+    const cycleSelect = form.elements.namedItem("education_level");
+    const gradeSelect = form.elements.namedItem("grade_level");
+    const syncGradeChoices = () => {
+      const cycle = String(cycleSelect?.value || "");
+      const isBasicCycle = cycle === "secondaire_general";
+      Array.from(gradeSelect?.options || []).forEach(option => {
+        if (!option.value) return;
+        const allowed = isBasicCycle
+          ? option.dataset.cycle === "secondaire_general"
+          : option.dataset.cycle === "humanites";
+        option.disabled = !allowed;
+        option.hidden = !allowed;
+      });
+      const selected = gradeSelect?.selectedOptions?.[0];
+      if (selected?.disabled) gradeSelect.value = "";
+    };
+    cycleSelect?.addEventListener("change", syncGradeChoices);
+    syncGradeChoices();
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      await saveClass(form, existingClass);
+    });
+  }
 }
 
 async function saveClass(form, existingClass = null) {
