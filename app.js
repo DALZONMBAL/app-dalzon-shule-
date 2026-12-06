@@ -1802,37 +1802,85 @@ function downloadJson(filename, value) {
   URL.revokeObjectURL(url);
 }
 
+function exportValue(value) {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "object") return Array.isArray(value) ? value.join(", ") : JSON.stringify(value);
+  return String(value);
+}
+
 function exportSchoolData() {
   if (!(isAdmin() || isDirection())) {
     window.alert("L'export complet est réservé à la direction.");
     return;
   }
+  const schoolId = String(getCurrentSchoolId() || "");
   const school = getSchoolBranding();
-  const payload = {
-    exported_at: new Date().toISOString(),
-    establishment: school,
-    data: {
-      classes: filterBySchool(state.classes),
-      students: filterBySchool(state.students),
-      teachers: filterBySchool(state.teachers),
-      subjects: filterBySchool(state.subjects),
-      courses: filterBySchool(state.courses),
-      teacher_class_subjects: filterBySchool(state.teacher_class_subjects),
-      grades: filterBySchool(state.grades),
-      attendance: filterBySchool(state.attendance),
-      payments: filterBySchool(state.payments),
-      documents: filterBySchool(state.documents),
-      events: filterBySchool(state.events),
-      profiles: filterBySchool(state.profiles),
-      bulletin_class_subjects: filterBySchool(state.bulletin_class_subjects),
-      bulletin_school_settings: filterBySchool(state.bulletin_school_settings),
-      bulletin_student_assessments: filterBySchool(state.bulletin_student_assessments),
-      national_program_subjects: filterBySchool(state.national_program_subjects),
-      school_announcements: filterBySchool(state.school_announcements),
-      school_announcement_reads: filterBySchool(state.school_announcement_reads)
-    }
-  };
-  downloadJson("dalzon-shule-donnees-ecole-" + new Date().toISOString().slice(0,10) + ".json", payload);
+  if (!schoolId) { window.alert("Aucun établissement n'est associé à ce compte."); return; }
+
+  // Les lignes sont d'abord isolées par établissement; les lignes liées sans school_id
+  // ne sont retenues que si leur clé étrangère appartient déjà à cet établissement.
+  const direct = rows => (rows || []).filter(row => String(row.school_id || "") === schoolId);
+  const classes = direct(state.classes);
+  const students = direct(state.students);
+  const teachers = direct(state.teachers);
+  const subjects = direct(state.subjects);
+  const classIds = new Set(classes.map(x => String(x.id)));
+  const studentIds = new Set(students.map(x => String(x.id)));
+  const teacherIds = new Set(teachers.map(x => String(x.id)));
+  const subjectIds = new Set(subjects.map(x => String(x.id)));
+  const related = (rows, keys) => (rows || []).filter(row => {
+    if (row.school_id) return String(row.school_id) === schoolId;
+    return keys.some(key => row[key] != null && (
+      (key.includes("student") && studentIds.has(String(row[key]))) ||
+      (key.includes("class") && classIds.has(String(row[key]))) ||
+      (key.includes("teacher") && teacherIds.has(String(row[key]))) ||
+      (key.includes("subject") && subjectIds.has(String(row[key])))
+    ));
+  });
+
+  const datasets = [
+    ["Élèves", students, ["matricule","first_name","last_name","name","class_id","sex","gender","birth_date","phone","address","created_at"]],
+    ["Classes", classes, ["name","class_name","level","section","option","academic_year"]],
+    ["Enseignants", teachers, ["matricule","first_name","last_name","name","phone","email","specialty","created_at"]],
+    ["Matières", subjects, ["name","subject_name","code","coefficient","class_id"]],
+    ["Cours et attributions", related(state.courses,["class_id","teacher_id","subject_id"]), ["name","title","class_id","teacher_id","subject_id","created_at"]],
+    ["Attributions enseignants-classes-matières", related(state.teacher_class_subjects,["class_id","teacher_id","subject_id"]), ["class_id","teacher_id","subject_id"]],
+    ["Notes et évaluations", related(state.grades,["student_id","class_id","subject_id"]), ["student_id","class_id","subject_id","score","note","max_score","coefficient","date","created_at"]],
+    ["Présences et absences", related(state.attendance,["student_id","class_id"]), ["student_id","class_id","date","status","statut","note","observation","created_at"]],
+    ["Paiements et reçus", related(state.payments,["student_id","class_id"]), ["student_id","receipt_number","fee_label","amount","currency","payment_method","paid_at","created_at"]],
+    ["Frais scolaires", direct(state.school_fee_types), ["name","default_amount","currency","frequency","academic_year","is_active"]],
+    ["Dettes et frais imputés", direct(state.student_fee_charges), ["student_id","fee_type_id","amount","currency","status","due_date","created_at"]],
+    ["Dépenses", direct(state.school_expenses), ["category","description","amount","currency","payment_method","expense_date","reference"]],
+    ["Documents", related(state.documents,["student_id","class_id"]), ["title","name","document_type","file_url","student_id","class_id","created_at"]],
+    ["Calendrier et événements", direct(state.events), ["title","description","event_date","start_at","end_at","location","created_at"]],
+    ["Emplois du temps", related(state.school_timetable,["class_id","teacher_id","subject_id"]), ["class_id","teacher_id","subject_id","day","weekday","start_time","end_time","room"]],
+    ["Annonces", direct(state.school_announcements), ["title","body","audience","class_id","publish_at","expires_at","is_published","created_at"]],
+    ["Lectures des annonces", related(state.school_announcement_reads,["announcement_id"]), ["announcement_id","user_id","read_at"]],
+    ["Notifications", direct(state.school_notifications), ["title","body","target_role","recipient_user_id","notification_type","created_at"]],
+    ["Lectures des notifications", related(state.school_notification_reads,["notification_id"]), ["notification_id","user_id","read_at"]],
+    ["Bulletins — matières par classe", direct(state.bulletin_class_subjects), ["class_id","subject_id","max_score","coefficient","created_at"]],
+    ["Bulletins — paramètres", direct(state.bulletin_school_settings), ["academic_year","term","settings","created_at"]],
+    ["Bulletins — évaluations", related(state.bulletin_student_assessments,["student_id","class_id","subject_id"]), ["student_id","class_id","subject_id","assessment_type","score","max_score","date"]],
+    ["Programme national", direct(state.national_program_subjects), ["class_name","section","option","subject_name","domain","sub_domain","max_score"]],
+    ["Historique des inscriptions", related(state.student_enrollment_history,["student_id","class_id"]), ["student_id","class_id","academic_year","status","start_date","end_date"]],
+    ["Responsables des élèves", related(state.student_guardians,["student_id"]), ["student_id","name","relationship","phone","email","address"]]
+  ];
+
+  const logo = school.logo ? '<img src="' + escapeHTML(school.logo) + '" alt="Logo de l’établissement" style="width:82px;height:82px;object-fit:contain;background:#fff;padding:5px;border-radius:8px">' : "";
+  const header = '<div style="display:flex;align-items:center;gap:16px;border-bottom:3px solid #173b63;padding-bottom:14px;margin-bottom:18px">' + logo + '<div><h1 style="font-size:20pt;color:#173b63;margin:0 0 5px">' + escapeHTML(school.name) + '</h1><p style="margin:3px 0;color:#475569">' + escapeHTML([school.address,school.city,school.province].filter(Boolean).join(" · ") || "Coordonnées non renseignées") + '</p><p style="margin:3px 0;color:#475569">' + escapeHTML([school.phone,school.email].filter(Boolean).join(" · ")) + '</p><strong style="display:block;margin-top:7px">DOSSIER COMPLET DE L’ÉTABLISSEMENT</strong></div></div>';
+  const summary = '<section class="export-section"><h2>Sommaire et état des données</h2><p><b>Année scolaire :</b> ' + escapeHTML(school.academicYear || "—") + '</p><p><b>Date de génération :</b> ' + escapeHTML(new Date().toLocaleString("fr-FR")) + '</p><table><thead><tr><th>Rubrique</th><th>Enregistrements</th></tr></thead><tbody>' + datasets.map(([label,rows]) => '<tr><td>' + escapeHTML(label) + '</td><td>' + rows.length + '</td></tr>').join("") + '</tbody></table></section>';
+  const sections = datasets.map(([label,rows,preferred]) => {
+    const columns = preferred.filter(key => rows.some(row => row[key] !== undefined && row[key] !== null && row[key] !== ""));
+    const keys = columns.length ? columns : (rows[0] ? Object.keys(rows[0]).filter(k => !["id","school_id","created_by","updated_at"].includes(k)).slice(0,8) : []);
+    const heading = '<h2>' + escapeHTML(label) + ' <small>(' + rows.length + ')</small></h2>';
+    if (!rows.length) return '<section class="export-section">' + heading + '<p class="empty">Aucune donnée enregistrée dans cette rubrique.</p></section>';
+    const head = '<thead><tr>' + keys.map(k => '<th>' + escapeHTML(k.replace(/_/g," ")) + '</th>').join("") + '</tr></thead>';
+    const body = rows.map(row => '<tr>' + keys.map(k => '<td>' + escapeHTML(exportValue(row[k])) + '</td>').join("") + '</tr>').join("");
+    return '<section class="export-section">' + heading + '<table>' + head + '<tbody>' + body + '</tbody></table></section>';
+  }).join("");
+  const footer = '<p class="document-note" style="margin-top:28px">Document conservé par Dalzon Shule</p>';
+  const style = '<style>.export-section{page-break-inside:auto;margin:0 0 22px}.export-section h2{font-size:14pt;color:#173b63;border-bottom:1px solid #cbd5e1;padding:0 0 7px;margin:22px 0 10px}.export-section h2 small{font-size:9pt;color:#64748b}.export-section table{font-size:8pt;table-layout:auto}.export-section th,.export-section td{padding:5px 6px;overflow-wrap:anywhere}.export-section thead{display:table-header-group}.export-section tr{page-break-inside:avoid}.empty{color:#64748b;font-style:italic}</style>';
+  openPrintDocument("Dossier complet — " + school.name, header + summary + sections + footer);
 }
 
 
@@ -4404,7 +4452,7 @@ function renderAnnouncements() {
   items.forEach(item => {
     const cls = classes.find(c => String(c.id) === String(item.class_id));
     const read = readIds.has(String(item.id));
-    cards += '<article class="card" style="grid-column:1/-1;margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="badge">' + escapeHTML(announcementAudienceLabel(item.audience)) + '</span> ' + (!item.is_published ? '<span class="badge badge-warning">Brouillon</span>' : '') + (read ? '<span class="badge badge-success">Lu</span>' : '') + '<h3 style="font-family:Space Grotesk,sans-serif;font-size:18px;margin-top:10px">' + escapeHTML(item.title) + '</h3><p style="font-size:12px;color:var(--muted);margin-top:5px">' + escapeHTML(cls?.name || (item.audience === "class" ? "Classe" : "Établissement")) + ' · ' + formatDate(item.publish_at || item.created_at) + '</p></div>' + (canManage ? '<button class="btn btn-danger" type="button" data-announcement-delete="' + escapeHTML(item.id) + '"><i class="fa-solid fa-trash"></i></button>' : '') + '</div><div style="white-space:pre-wrap;line-height:1.7;color:#dce4ed;margin-top:16px">' + escapeHTML(item.body) + '</div>' + (!canManage && !read ? '<button class="btn btn-primary" style="margin-top:14px" type="button" data-announcement-read="' + escapeHTML(item.id) + '">Marquer comme lu</button>' : '') + '</article>';
+    cards += '<article class="card" style="grid-column:1/-1;margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="badge">' + escapeHTML(announcementAudienceLabel(item.audience)) + '</span> ' + (!item.is_published ? '<span class="badge badge-warning">Brouillon</span>' : '') + (read ? '<span class="badge badge-success">Lu</span>' : '') + '<h3 style="font-family:Space Grotesk,sans-serif;font-size:18px;margin-top:10px">' + escapeHTML(item.title) + '</h3><p style="font-size:12px;color:var(--muted);margin-top:5px">' + escapeHTML(cls?.name || (item.audience === "class" ? "Classe" : "Établissement")) + ' · ' + formatDate(item.publish_at || item.created_at) + '</p></div><div style="display:flex;gap:8px;align-items:center">' + '<button class="btn btn-secondary" type="button" data-announcement-pdf="' + escapeHTML(item.id) + '"><i class="fa-solid fa-file-pdf"></i> PDF</button>' + (canManage ? '<button class="btn btn-danger" type="button" data-announcement-delete="' + escapeHTML(item.id) + '"><i class="fa-solid fa-trash"></i></button>' : '') + '</div></div><div style="white-space:pre-wrap;line-height:1.7;color:#dce4ed;margin-top:16px">' + escapeHTML(item.body) + '</div>' + (!canManage && !read ? '<button class="btn btn-primary" style="margin-top:14px" type="button" data-announcement-read="' + escapeHTML(item.id) + '">Marquer comme lu</button>' : '') + '</article>';
   });
   let form = "";
   if (canManage) {
@@ -4420,7 +4468,19 @@ function renderAnnouncements() {
   getElement("announcement-form")?.addEventListener("submit", async event => { event.preventDefault(); await saveAnnouncement(event.currentTarget); });
   document.querySelectorAll("[data-announcement-delete]").forEach(button => button.addEventListener("click", () => deleteAnnouncement(button.dataset.announcementDelete)));
   document.querySelectorAll("[data-announcement-read]").forEach(button => button.addEventListener("click", () => markAnnouncementRead(button.dataset.announcementRead)));
+  document.querySelectorAll("[data-announcement-pdf]").forEach(button => button.addEventListener("click", () => {
+    const item = filterBySchool(state.school_announcements).find(x => String(x.id) === String(button.dataset.announcementPdf));
+    if (item) printAnnouncementPDF(item);
+  }));
 }
+function printAnnouncementPDF(item) {
+  const school = getSchoolBranding();
+  const cls = filterBySchool(state.classes).find(x => String(x.id) === String(item.class_id));
+  const logo = school.logo ? '<img src="' + escapeHTML(school.logo) + '" alt="Logo" style="width:76px;height:76px;object-fit:contain;background:#fff;padding:5px;border-radius:8px">' : "";
+  const body = '<div style="display:flex;align-items:center;gap:15px;border-bottom:3px solid #173b63;padding-bottom:14px;margin-bottom:22px">' + logo + '<div><h1 style="font-size:19pt;color:#173b63;margin:0 0 5px">' + escapeHTML(school.name) + '</h1><p style="margin:3px 0;color:#64748b">' + escapeHTML([school.address,school.city,school.province].filter(Boolean).join(" · ")) + '</p><p style="margin:3px 0;color:#64748b">' + escapeHTML([school.phone,school.email].filter(Boolean).join(" · ")) + '</p></div></div><p style="font-size:10pt;color:#64748b">COMMUNICATION DE L’ÉTABLISSEMENT</p><h2 style="font-size:20pt;color:#173b63;margin:12px 0 8px">' + escapeHTML(item.title) + '</h2><p style="color:#64748b;font-size:10pt">Destinataires : ' + escapeHTML(announcementAudienceLabel(item.audience)) + (cls ? ' · ' + escapeHTML(cls.name || cls.class_name || "Classe") : '') + '</p><p style="color:#64748b;font-size:10pt">Date de publication : ' + formatDateTime(item.publish_at || item.created_at) + (item.expires_at ? ' · Expire le : ' + formatDateTime(item.expires_at) : '') + '</p><hr style="border:0;border-top:1px solid #cbd5e1;margin:20px 0"><div style="white-space:pre-wrap;line-height:1.8;font-size:12pt">' + escapeHTML(item.body) + '</div>';
+  openPrintDocument("Annonce — " + item.title, body);
+}
+
 async function saveAnnouncement(form) {
   if (!canManageAnnouncements()) return;
   const data = new FormData(form), schoolId = getCurrentSchoolId();
