@@ -27,7 +27,16 @@ const state = {
   bulletin_school_settings: [],
   bulletin_student_assessments: [],
   national_program_subjects: [],
-  teacher_class_subjects: []
+  teacher_class_subjects: [],
+  school_years: [],
+  student_guardians: [],
+  school_fee_types: [],
+  student_fee_charges: [],
+  school_expenses: [],
+  school_notifications: [],
+  school_timetable: [],
+  student_enrollment_history: [],
+  dalzon_audit_logs: []
 };
 
 let currentUser = null;
@@ -307,6 +316,8 @@ function hasPermission(route) {
       "parent"
     ],
 
+    finance: ["direction", "gestion"],
+
     profile: [
       "direction",
       "secretariat",
@@ -408,7 +419,15 @@ async function loadData() {
     "bulletin_school_settings",
     "bulletin_student_assessments",
     "national_program_subjects",
-    "teacher_class_subjects"
+    "teacher_class_subjects",
+    "school_years",
+    "student_guardians",
+    "school_fee_types",
+    "student_fee_charges",
+    "school_expenses",
+    "school_notifications",
+    "school_timetable",
+    "student_enrollment_history"
   ];
 
   const results =
@@ -636,6 +655,7 @@ function navigate(route) {
     classes: "Classes",
     subjects: "Matières",
     payments: "Paiements",
+    finance: "Gestion financière",
     profile: "Mon profil",
     "school-settings": "Mon établissement"
   };
@@ -696,6 +716,10 @@ function navigate(route) {
 
     case "payments":
       renderPayments();
+      break;
+
+    case "finance":
+      renderFinance();
       break;
 
     case "profile":
@@ -4143,6 +4167,119 @@ async function savePayment(form) {
 }
 
 /* =========================================================
+   GESTION FINANCIÈRE — FRAIS ET DÉPENSES
+   ========================================================= */
+
+function canManageFinance() {
+  return isAdmin() || isDirection() || isGestion();
+}
+
+function renderFinance() {
+  if (!canManageFinance()) {
+    setContent(emptyState("fa-solid fa-lock", "Accès limité", "Cette rubrique est réservée à la direction et à la comptabilité."));
+    return;
+  }
+  const schoolId = getCurrentSchoolId();
+  const feeTypes = filterBySchool(state.school_fee_types);
+  const expenses = filterBySchool(state.school_expenses)
+    .slice().sort((a,b) => String(b.expense_date || b.created_at || "").localeCompare(String(a.expense_date || a.created_at || "")));
+  const usd = expenses.filter(x => x.currency === "USD").reduce((s,x) => s + Number(x.amount || 0), 0);
+  const cdf = expenses.filter(x => x.currency === "CDF").reduce((s,x) => s + Number(x.amount || 0), 0);
+  const year = state.schools.find(x => String(x.id) === String(schoolId))?.current_academic_year || "";
+
+  setContent(`
+    ${pageHeader("Gestion financière", "Configurez les frais scolaires et suivez les dépenses de votre établissement.")}
+    <div class="cards-grid" style="margin-bottom:18px">
+      <div class="card stat-card"><div class="stat-icon"><i class="fa-solid fa-list-check"></i></div><div class="stat-value">${feeTypes.length}</div><div class="stat-label">Types de frais configurés</div></div>
+      <div class="card stat-card"><div class="stat-icon"><i class="fa-solid fa-dollar-sign"></i></div><div class="stat-value">${usd.toLocaleString("fr-FR",{maximumFractionDigits:2})} $</div><div class="stat-label">Dépenses enregistrées en USD</div></div>
+      <div class="card stat-card"><div class="stat-icon"><i class="fa-solid fa-coins"></i></div><div class="stat-value">${cdf.toLocaleString("fr-FR",{maximumFractionDigits:2})} FC</div><div class="stat-label">Dépenses enregistrées en CDF</div></div>
+    </div>
+    <div class="card" style="margin-bottom:18px">
+      <h3 style="font-family:'Space Grotesk',sans-serif;margin-bottom:14px">Configurer un frais scolaire</h3>
+      <form id="fee-type-form">
+        <div class="form-grid">
+          <div><label class="form-label" for="fee-type-name">Nom du frais</label><input class="app-input" id="fee-type-name" name="name" required placeholder="Minerval, inscription, uniforme…"></div>
+          <div><label class="form-label" for="fee-type-amount">Montant prévu</label><input class="app-input" id="fee-type-amount" name="default_amount" type="number" min="0" step="0.01" required></div>
+          <div><label class="form-label" for="fee-type-currency">Devise</label><select class="app-input" id="fee-type-currency" name="currency"><option value="USD">USD</option><option value="CDF">CDF</option></select></div>
+          <div><label class="form-label" for="fee-type-frequency">Périodicité</label><select class="app-input" id="fee-type-frequency" name="frequency"><option value="once">Une seule fois</option><option value="monthly">Mensuel</option><option value="termly">Par trimestre</option><option value="yearly">Annuel</option><option value="custom">Personnalisé</option></select></div>
+          <div><label class="form-label" for="fee-type-year">Année scolaire</label><input class="app-input" id="fee-type-year" name="academic_year" value="${escapeHTML(year)}" placeholder="2026-2027"></div>
+        </div>
+        <button class="btn btn-primary" type="submit" style="margin-top:14px"><i class="fa-solid fa-plus"></i> Ajouter le frais</button>
+        <p id="fee-type-error" role="alert" style="display:none;color:#ff91a0;margin-top:10px"></p>
+      </form>
+      <div style="margin-top:18px"><h4 style="margin-bottom:10px">Frais configurés</h4>
+        ${feeTypes.length ? `<div class="table-container"><table><thead><tr><th>Frais</th><th>Montant</th><th>Périodicité</th><th>Année</th><th>État</th></tr></thead><tbody>${feeTypes.map(x=>`<tr><td>${escapeHTML(x.name)}</td><td>${Number(x.default_amount||0).toLocaleString("fr-FR")} ${escapeHTML(x.currency||"USD")}</td><td>${escapeHTML(x.frequency||"—")}</td><td>${escapeHTML(x.academic_year||"—")}</td><td>${x.is_active===false?"Inactif":"Actif"}</td></tr>`).join("")}</tbody></table></div>` : emptyState("fa-solid fa-receipt","Aucun frais configuré","Ajoutez les frais appliqués par votre établissement.")}
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:18px">
+      <h3 style="font-family:'Space Grotesk',sans-serif;margin-bottom:14px">Enregistrer une dépense</h3>
+      <form id="school-expense-form">
+        <div class="form-grid">
+          <div><label class="form-label" for="expense-category">Catégorie</label><input class="app-input" id="expense-category" name="category" required placeholder="Électricité, matériel, entretien…"></div>
+          <div><label class="form-label" for="expense-description">Description</label><input class="app-input" id="expense-description" name="description" required placeholder="Détail de la dépense"></div>
+          <div><label class="form-label" for="expense-amount">Montant</label><input class="app-input" id="expense-amount" name="amount" type="number" min="0.01" step="0.01" required></div>
+          <div><label class="form-label" for="expense-currency">Devise</label><select class="app-input" id="expense-currency" name="currency"><option value="USD">USD</option><option value="CDF">CDF</option></select></div>
+          <div><label class="form-label" for="expense-date">Date</label><input class="app-input" id="expense-date" name="expense_date" type="date" value="${new Date().toISOString().slice(0,10)}" required></div>
+          <div><label class="form-label" for="expense-method">Mode de paiement</label><select class="app-input" id="expense-method" name="payment_method"><option value="Espèces">Espèces</option><option value="Mobile Money">Mobile Money</option><option value="Banque">Banque</option><option value="Autre">Autre</option></select></div>
+          <div class="full"><label class="form-label" for="expense-reference">Référence / fournisseur (facultatif)</label><input class="app-input" id="expense-reference" name="reference" placeholder="Référence, fournisseur ou justificatif"></div>
+        </div>
+        <button class="btn btn-primary" type="submit" style="margin-top:14px"><i class="fa-solid fa-floppy-disk"></i> Enregistrer la dépense</button>
+        <p id="expense-form-error" role="alert" style="display:none;color:#ff91a0;margin-top:10px"></p>
+      </form>
+    </div>
+    <div class="card"><h3 style="font-family:'Space Grotesk',sans-serif;margin-bottom:14px">Historique des dépenses</h3>
+      ${expenses.length ? `<div class="table-container"><table><thead><tr><th>Date</th><th>Catégorie</th><th>Description</th><th>Montant</th><th>Mode</th></tr></thead><tbody>${expenses.map(x=>`<tr><td>${formatDate(x.expense_date)}</td><td>${escapeHTML(x.category)}</td><td>${escapeHTML(x.description)}</td><td>${Number(x.amount||0).toLocaleString("fr-FR")} ${escapeHTML(x.currency||"USD")}</td><td>${escapeHTML(x.payment_method||"—")}</td></tr>`).join("")}</tbody></table></div>` : emptyState("fa-solid fa-wallet","Aucune dépense","Les dépenses enregistrées apparaîtront ici.")}
+    </div>
+  `);
+
+  const feeForm = getElement("fee-type-form");
+  feeForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const data = new FormData(feeForm);
+    const payload = {
+      school_id: schoolId,
+      name: String(data.get("name")||"").trim(),
+      default_amount: Number(data.get("default_amount")),
+      currency: String(data.get("currency")||"USD"),
+      frequency: String(data.get("frequency")||"once"),
+      academic_year: String(data.get("academic_year")||"").trim() || null,
+      created_by: currentUser?.id || null
+    };
+    const errorBox = getElement("fee-type-error");
+    try {
+      if (!schoolId || !payload.name || !Number.isFinite(payload.default_amount) || payload.default_amount < 0) throw new Error("Vérifiez le nom et le montant du frais.");
+      const { error } = await getSupabase().from("school_fee_types").insert(payload);
+      if (error) throw error;
+      await loadData(); renderFinance();
+    } catch (error) { if (errorBox) { errorBox.textContent=error.message||"Enregistrement impossible."; errorBox.style.display="block"; } }
+  });
+
+  const expenseForm = getElement("school-expense-form");
+  expenseForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const data = new FormData(expenseForm);
+    const payload = {
+      school_id: schoolId,
+      category: String(data.get("category")||"").trim(),
+      description: String(data.get("description")||"").trim(),
+      amount: Number(data.get("amount")),
+      currency: String(data.get("currency")||"USD"),
+      expense_date: String(data.get("expense_date")||""),
+      payment_method: String(data.get("payment_method")||""),
+      reference: String(data.get("reference")||"").trim() || null,
+      recorded_by: currentUser?.id || null
+    };
+    const errorBox = getElement("expense-form-error");
+    try {
+      if (!schoolId || !payload.category || !payload.description || !Number.isFinite(payload.amount) || payload.amount <= 0) throw new Error("Complétez les champs obligatoires et saisissez un montant valide.");
+      const { error } = await getSupabase().from("school_expenses").insert(payload);
+      if (error) throw error;
+      await loadData(); renderFinance();
+    } catch (error) { if (errorBox) { errorBox.textContent=error.message||"Enregistrement impossible."; errorBox.style.display="block"; } }
+  });
+}
+
+/* =========================================================
    PROFIL
    ========================================================= */
 
@@ -4598,6 +4735,7 @@ window.DALZON_APP = {
   renderClasses,
   renderSubjects,
   renderPayments,
+  renderFinance,
   renderProfile,
   loadData,
   state
