@@ -3591,16 +3591,16 @@ function renderClassForm(existingClass = null) {
             <small style="display:block;color:var(--muted);margin-top:5px">Les années 7EB et 8EB sont réservées au cycle terminal de l'éducation de base ; 1H à 4H aux humanités.</small>
           </div>
           <div>
-            <label class="form-label">Section</label>
+            <label class="form-label">Section (obligatoire pour les humanités générales)</label>
             <input class="app-input" name="section" maxlength="100"
               value="${escapeHTML(existingClass?.section || "")}"
               placeholder="Ex. Scientifique, Littéraire, Pédagogique">
           </div>
           <div>
-            <label class="form-label">Option</label>
+            <label class="form-label">Option (obligatoire pour les filières techniques/professionnelles)</label>
             <input class="app-input" name="option_name" maxlength="120"
               value="${escapeHTML(existingClass?.option_name || "")}"
-              placeholder="Ex. Math-Physique, Chimie-Biologie">
+              placeholder="Ex. Commerciale et Gestion, Électricité">
           </div>
           <div>
             <label class="form-label">Version du programme</label>
@@ -3640,6 +3640,8 @@ function renderClassForm(existingClass = null) {
   if (form) {
     const cycleSelect = form.elements.namedItem("education_level");
     const gradeSelect = form.elements.namedItem("grade_level");
+    const sectionInput = form.elements.namedItem("section");
+    const optionInput = form.elements.namedItem("option_name");
     const syncGradeChoices = () => {
       const cycle = String(cycleSelect?.value || "");
       const isBasicCycle = cycle === "secondaire_general";
@@ -3653,6 +3655,14 @@ function renderClassForm(existingClass = null) {
       });
       const selected = gradeSelect?.selectedOptions?.[0];
       if (selected?.disabled) gradeSelect.value = "";
+
+      // Les programmes généraux sont indexés par section ; les programmes
+      // techniques/professionnels sont indexés par option.
+      if (sectionInput) sectionInput.required = cycle === "humanites_generales";
+      if (optionInput) {
+        optionInput.required = cycle === "humanites_techniques" ||
+          cycle === "humanites_professionnelles";
+      }
     };
     cycleSelect?.addEventListener("change", syncGradeChoices);
     syncGradeChoices();
