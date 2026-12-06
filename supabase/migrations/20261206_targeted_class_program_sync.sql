@@ -28,7 +28,7 @@ BEGIN
     RAISE EXCEPTION 'Classe introuvable ou sans établissement associé.';
   END IF;
 
-  IF class_school_id::text <> public.dalzon_my_school_id() THEN
+  IF class_school_id::text IS DISTINCT FROM public.dalzon_my_school_id() THEN
     RAISE EXCEPTION 'Cette classe ne dépend pas de votre établissement.';
   END IF;
 
