@@ -4912,3 +4912,38 @@ window.DALZON_APP = {
    
    Cela évite la double initialisation.
    ========================================================= */
+
+// Configuration des trois sceaux propres à chaque établissement.
+function renderSchoolSettings() {
+  if (!(isAdmin() || isDirection())) { setContent(emptyState('fa-solid fa-lock','Accès réservé','La configuration est réservée à la direction.')); return; }
+  const schoolId=getCurrentSchoolId();
+  const school=state.schools.find(x=>String(x.id)===String(schoolId))||{};
+  if(!schoolId||!school.id){setContent(pageHeader('Mon établissement','Aucun établissement associé à ce compte.'));return;}
+  const fields=[
+    ['official_seal_url','Sceau officiel de l’école','official_seal_manager','Chef d’établissement'],
+    ['studies_seal_url','Sceau de la direction des études','studies_seal_manager','Directeur des études'],
+    ['finance_seal_url','Sceau comptabilité / finance','finance_seal_manager','Responsable financier']
+  ];
+  const sealCards=fields.map(([key,label,manager,title])=>'<div class="card" style="padding:14px"><h3>'+label+'</h3>'+(school[key]?'<img src="'+escapeHTML(school[key])+'" alt="'+label+'" style="width:64px;height:64px;object-fit:contain;background:#fff;border-radius:8px;padding:4px">':'<p style="color:var(--muted);font-size:12px">Aucun sceau enregistré</p>')+'<label class="form-label">Image du sceau</label><input class="app-input" type="file" id="'+key+'-file" accept="image/png,image/jpeg,image/webp"><label class="form-label" style="margin-top:8px">'+title+'</label><input class="app-input" name="'+manager+'" value="'+escapeHTML(school[manager]||'')+'" placeholder="Nom complet"></div>').join('');
+  setContent(pageHeader('Mon établissement','Informations de l’école, sceaux et responsables.')+'<div class="card"><form id="school-settings-form"><div class="form-grid">'+
+    '<div><label class="form-label">Nom officiel</label><input class="app-input" name="name" required value="'+escapeHTML(school.name||'')+'"></div>'+
+    '<div><label class="form-label">Nom court</label><input class="app-input" name="short_name" value="'+escapeHTML(school.short_name||'')+'"></div>'+
+    '<div><label class="form-label">Province éducationnelle</label><input class="app-input" name="province_educationnelle" value="'+escapeHTML(school.province_educationnelle||school.province||'')+'"></div>'+
+    '<div><label class="form-label">Ville</label><input class="app-input" name="city" value="'+escapeHTML(school.city||'')+'"></div>'+
+    '<div><label class="form-label">Commune / Territoire</label><input class="app-input" name="commune" value="'+escapeHTML(school.commune||'')+'"></div>'+
+    '<div><label class="form-label">Code de l’école</label><input class="app-input" name="school_code" value="'+escapeHTML(school.school_code||'')+'"></div>'+
+    '<div><label class="form-label">Téléphone</label><input class="app-input" name="phone" value="'+escapeHTML(school.phone||'')+'"></div>'+
+    '<div><label class="form-label">E-mail</label><input class="app-input" name="email" type="email" value="'+escapeHTML(school.email||'')+'"></div>'+
+    '<div><label class="form-label">Adresse</label><input class="app-input" name="address" value="'+escapeHTML(school.address||'')+'"></div>'+
+    '<div><label class="form-label">Année scolaire</label><input class="app-input" name="current_academic_year" value="'+escapeHTML(school.current_academic_year||getCurrentAcademicYear())+'"></div></div>'+
+    '<div style="margin-top:20px"><h2>Sceaux et responsables</h2><div class="cards-grid" style="margin-top:12px">'+sealCards+'</div></div>'+
+    '<p id="school-settings-error" style="display:none;color:#ff91a0;margin-top:12px"></p><p id="school-settings-success" style="display:none;color:#24d18b;margin-top:12px"></p><button class="btn btn-primary" type="submit" style="margin-top:14px">Enregistrer</button></form></div>');
+  getElement('school-settings-form').addEventListener('submit',async event=>{
+    event.preventDefault();const form=new FormData(event.currentTarget);const error=getElement('school-settings-error');const success=getElement('school-settings-success');error.style.display='none';success.style.display='none';
+    const payload={name:String(form.get('name')||'').trim(),short_name:String(form.get('short_name')||'').trim()||null,province_educationnelle:String(form.get('province_educationnelle')||'').trim()||null,city:String(form.get('city')||'').trim()||null,commune:String(form.get('commune')||'').trim()||null,school_code:String(form.get('school_code')||'').trim()||null,phone:String(form.get('phone')||'').trim()||null,email:String(form.get('email')||'').trim()||null,address:String(form.get('address')||'').trim()||null,current_academic_year:String(form.get('current_academic_year')||'').trim()||null};
+    fields.forEach(([, ,manager])=>payload[manager]=String(form.get(manager)||'').trim()||null);
+    try{const supabase=getSupabase();for(const [key] of fields){const file=getElement(key+'-file').files[0];if(!file)continue;if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>3*1024*1024)throw new Error('Image PNG, JPG ou WEBP de 3 Mo maximum.');const ext=file.type==='image/jpeg'?'jpg':file.type.split('/')[1];const path=String(schoolId)+'/seal-'+key+'-'+Date.now()+'.'+ext;const uploaded=await supabase.storage.from('school-logos').upload(path,file,{upsert:true,contentType:file.type});if(uploaded.error)throw uploaded.error;payload[key]=supabase.storage.from('school-logos').getPublicUrl(path).data.publicUrl;}
+      const result=await supabase.from('schools').update(payload).eq('id',schoolId).select('*').maybeSingle();if(result.error)throw result.error;if(!result.data)throw new Error('Aucune école mise à jour : vérifiez les droits Supabase.');state.schools=state.schools.filter(x=>String(x.id)!==String(schoolId)).concat(result.data);success.textContent='Sceaux et responsables enregistrés.';success.style.display='block';
+    }catch(err){console.error(err);error.textContent=err.message||'Erreur lors de l’enregistrement.';error.style.display='block';}
+  });
+}
