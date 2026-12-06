@@ -1018,6 +1018,7 @@ function renderStudents() {
         ? `
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             ${(isAdmin() || isDirection()) ? '<button class="btn btn-secondary" type="button" id="export-school-data"><i class="fa-solid fa-download"></i> Exporter les données de l’école</button>' : ""}
+            <button class="btn btn-secondary" type="button" id="export-student-dossiers"><i class="fa-solid fa-file-pdf"></i> Dossiers PDF</button>
             <button class="btn btn-primary" id="add-student-button"><i class="fa-solid fa-user-plus"></i> Ajouter un élève</button>
           </div>
         `
@@ -1104,6 +1105,7 @@ function renderStudents() {
 
   if (addButton) addButton.addEventListener("click", () => renderStudentForm());
   getElement("export-school-data")?.addEventListener("click", exportSchoolData);
+  getElement("export-student-dossiers")?.addEventListener("click", printAllStudentDossiers);
 }
 
 function renderStudentList(
@@ -1819,6 +1821,26 @@ function exportSchoolData() {
   downloadJson("dalzon-shule-donnees-ecole-" + new Date().toISOString().slice(0,10) + ".json", payload);
 }
 
+
+function printAllStudentDossiers() {
+  if (!(isAdmin() || isDirection() || isSecretariat())) return;
+  const students = getVisibleStudents().slice().sort((a,b) => getStudentLabel(a).localeCompare(getStudentLabel(b),"fr"));
+  if (!students.length) { window.alert("Aucun dossier élève à exporter."); return; }
+  const school = getSchoolBranding();
+  const pages = students.map((student,index) => {
+    const cls = state.classes.find(x => String(x.id) === String(student.class_id)) || {};
+    const id = String(student.id);
+    const grades = getVisibleGrades().filter(x => String(x.student_id) === id);
+    const attendance = filterBySchool(state.attendance).filter(x => String(x.student_id) === id);
+    const payments = getVisiblePayments().filter(x => String(x.student_id) === id);
+    const gradeRows = grades.map(x => '<tr><td>' + escapeHTML(getSubjectLabel(x.subject_id)) + '</td><td>' + escapeHTML(x.score ?? x.note ?? "—") + ' / ' + escapeHTML(x.max_score ?? 20) + '</td><td>' + escapeHTML(x.coefficient ?? 1) + '</td><td>' + formatDate(x.date || x.created_at) + '</td></tr>').join("") || '<tr><td colspan="4">Aucune note enregistrée</td></tr>';
+    const attendanceRows = attendance.map(x => '<tr><td>' + formatDate(x.date || x.created_at) + '</td><td>' + escapeHTML(x.status || x.statut || "—") + '</td><td>' + escapeHTML(x.note || x.justification || "—") + '</td></tr>').join("") || '<tr><td colspan="3">Aucune présence enregistrée</td></tr>';
+    const paymentRows = payments.map(x => '<tr><td>' + escapeHTML(x.receipt_number || x.id || "—") + '</td><td>' + escapeHTML(x.fee_label || "Frais scolaires") + '</td><td>' + escapeHTML(x.amount || 0) + ' ' + escapeHTML(x.currency || "USD") + '</td><td>' + formatDate(x.paid_at || x.created_at || x.date) + '</td></tr>').join("") || '<tr><td colspan="4">Aucun paiement enregistré</td></tr>';
+    return '<section style="page-break-after:always;break-after:page"><h1 style="font-size:19pt;color:#173b63">' + escapeHTML(school.name || "Établissement") + '</h1><h2 style="margin:14px 0">DOSSIER SCOLAIRE — ' + (index+1) + '</h2><div class="grid"><div class="field"><b>Élève :</b> ' + escapeHTML(getStudentLabel(student)) + '</div><div class="field"><b>Matricule :</b> ' + escapeHTML(student.matricule || "—") + '</div><div class="field"><b>Classe :</b> ' + escapeHTML(cls.name || cls.class_name || "—") + '</div><div class="field"><b>Sexe :</b> ' + escapeHTML(getStudentSexLabel(student)) + '</div><div class="field"><b>Date de naissance :</b> ' + escapeHTML(getStudentBirthDateLabel(student)) + '</div><div class="field"><b>Lieu de naissance :</b> ' + escapeHTML(student.birth_place || "—") + '</div><div class="field"><b>Téléphone :</b> ' + escapeHTML(student.phone || "—") + '</div><div class="field"><b>Adresse :</b> ' + escapeHTML(student.address || "—") + '</div></div><h3>Notes et résultats</h3><table><thead><tr><th>Matière</th><th>Note</th><th>Coefficient</th><th>Date</th></tr></thead><tbody>' + gradeRows + '</tbody></table><h3 style="margin-top:18px">Présences et absences</h3><table><thead><tr><th>Date</th><th>Statut</th><th>Observation</th></tr></thead><tbody>' + attendanceRows + '</tbody></table><h3 style="margin-top:18px">Paiements scolaires</h3><table><thead><tr><th>Reçu</th><th>Motif</th><th>Montant</th><th>Date</th></tr></thead><tbody>' + paymentRows + '</tbody></table></section>';
+  }).join("");
+  openPrintDocument("Dossiers scolaires de tous les élèves", pages);
+}
+
 function exportStudentRecord(studentId) {
   const student = getVisibleStudents().find(item => String(item.id) === String(studentId));
   if (!student) return;
@@ -2013,6 +2035,24 @@ function printGradeSheet(classId, subjectId) {
   }).join("");
   const body = '<div class="brand">' + logo + '<div><h1>' + escapeHTML(school.name) + '</h1><div class="muted">' + escapeHTML(school.address || school.city) + '</div><strong>FICHE DE COTATION PAR COURS</strong><div class="muted">Classe : ' + escapeHTML(cls.name || cls.class_name || "") + ' · Matière : ' + escapeHTML(subject.name || subject.title || "") + ' · Année : ' + escapeHTML(school.academicYear) + '</div></div></div><table><thead><tr><th>N°</th><th>Élève</th><th>Matricule</th><th>Points enregistrés</th><th>Signature</th></tr></thead><tbody>' + rows + '</tbody></table><div class="signature"><div>Enseignant</div><div>Titulaire</div><div>Direction</div></div>';
   openPrintDocument("Fiche de cotation - " + (subject.name || subject.title || ""), body);
+}
+
+
+function printAllPaymentReceipts() {
+  const payments = getVisiblePayments().filter(payment => {
+    const status = String(payment.status || payment.statut || "paid").toLowerCase();
+    return status.includes("paid") || status.includes("payé") || status.includes("complete");
+  });
+  if (!payments.length) { window.alert("Aucun paiement acquitté à imprimer."); return; }
+  const students = getVisibleStudents();
+  const pages = payments.map(payment => {
+    const student = students.find(x => String(x.id) === String(payment.student_id)) || {};
+    const cls = state.classes.find(x => String(x.id) === String(student.class_id)) || {};
+    const school = getSchoolBranding(payment.school_id || student.school_id || null);
+    const logo = school.logo ? '<img src="' + escapeHTML(school.logo) + '" alt="Logo ' + escapeHTML(school.name) + '">' : "";
+    return '<section style="page-break-after:always;break-after:page"><div class="brand">' + logo + '<div><h1 style="color:' + escapeHTML(school.primaryColor) + '">' + escapeHTML(school.name) + '</h1><div class="muted">' + escapeHTML(school.address) + ' · ' + escapeHTML(school.phone) + ' · ' + escapeHTML(school.email) + '</div><strong>REÇU DE PAIEMENT DES FRAIS SCOLAIRES</strong></div></div><div class="grid"><div class="field"><b>N° reçu :</b> ' + escapeHTML(payment.receipt_number || payment.id || "—") + '</div><div class="field"><b>Date :</b> ' + escapeHTML(formatDate(payment.paid_at || payment.created_at || payment.date)) + '</div><div class="field"><b>Élève :</b> ' + escapeHTML(getStudentLabel(student)) + '</div><div class="field"><b>Matricule :</b> ' + escapeHTML(student.matricule || "—") + '</div><div class="field"><b>Classe :</b> ' + escapeHTML(cls.name || cls.class_name || "—") + '</div><div class="field"><b>Année scolaire :</b> ' + escapeHTML(school.academicYear) + '</div></div><table><thead><tr><th>Motif / Frais</th><th>Mode de paiement</th><th>Montant</th><th>Statut</th></tr></thead><tbody><tr><td>' + escapeHTML(payment.fee_label || "Frais scolaires") + '</td><td>' + escapeHTML(payment.payment_method || "—") + '</td><td><b>' + escapeHTML(payment.amount) + ' ' + escapeHTML(payment.currency || "USD") + '</b></td><td>' + escapeHTML(payment.status || "paid") + '</td></tr></tbody></table><div class="signature"><div>Caissier / Comptable</div><div>Parent / Élève</div><div>Cachet de l’établissement</div></div></section>';
+  }).join("");
+  openPrintDocument("Reçus de paiement — " + payments.length + " reçus", pages);
 }
 
 function printPaymentReceipt(paymentId) {
@@ -2572,7 +2612,7 @@ function renderBulletins() {
   };
 
   setContent(pageHeader("Bulletins scolaires","Modèle officiel adapté à la classe et à l’année scolaire de l’établissement.")+'<style>'+css+'</style>'+
-    '<div class="card no-print" style="margin-bottom:16px"><form id="bulletin-filter-form"><div class="bulletin-config-grid"><div><label class="form-label">Classe</label><select class="app-input" id="bulletin-class" '+(personal?'disabled':'required')+'>'+(personal?'<option value="'+escapeHTML(students[0]?.class_id||"")+'">'+escapeHTML(classes.find(c=>String(c.id)===String(students[0]?.class_id))?.name||"Ma classe")+'</option>':'<option value="">1. Choisir une classe</option>'+classOptions)+'</select></div><div><label class="form-label">Rechercher un élève de cette classe</label><input class="app-input" id="bulletin-student-search" type="search" placeholder="Nom, prénom ou matricule" disabled></div><div><label class="form-label">Élève</label><select class="app-input" id="bulletin-student" disabled required><option value="">2. Choisissez un élève</option></select></div><div><label class="form-label">Année scolaire</label><input class="app-input" id="bulletin-year" value="'+escapeHTML(year)+'" '+(personal?'readonly':'')+' required></div></div><div class="bulletin-actions"><button class="btn" type="button" id="bulletin-print" disabled><i class="fa-solid fa-print"></i> Imprimer</button><button class="btn btn-primary" type="button" id="bulletin-pdf" disabled><i class="fa-solid fa-file-pdf"></i> Télécharger PDF</button></div></form></div>'+
+    '<div class="card no-print" style="margin-bottom:16px"><form id="bulletin-filter-form"><div class="bulletin-config-grid"><div><label class="form-label">Classe</label><select class="app-input" id="bulletin-class" '+(personal?'disabled':'required')+'>'+(personal?'<option value="'+escapeHTML(students[0]?.class_id||"")+'">'+escapeHTML(classes.find(c=>String(c.id)===String(students[0]?.class_id))?.name||"Ma classe")+'</option>':'<option value="">1. Choisir une classe</option>'+classOptions)+'</select></div><div><label class="form-label">Rechercher un élève de cette classe</label><input class="app-input" id="bulletin-student-search" type="search" placeholder="Nom, prénom ou matricule" disabled></div><div><label class="form-label">Élève</label><select class="app-input" id="bulletin-student" disabled required><option value="">2. Choisissez un élève</option></select></div><div><label class="form-label">Année scolaire</label><input class="app-input" id="bulletin-year" value="'+escapeHTML(year)+'" '+(personal?'readonly':'')+' required></div></div><div class="bulletin-actions"><button class="btn" type="button" id="bulletin-print" disabled><i class="fa-solid fa-print"></i> Imprimer</button><button class="btn btn-primary" type="button" id="bulletin-pdf" disabled><i class="fa-solid fa-file-pdf"></i> Télécharger PDF</button> <button class="btn btn-secondary" type="button" id="bulletin-class-pdf" disabled><i class="fa-solid fa-users"></i> Tous les bulletins de la classe</button></div></form></div>'+
     '<div id="bulletin-preview"></div>');
 
   const classSelect=getElement("bulletin-class"),studentSelect=getElement("bulletin-student"),studentSearch=getElement("bulletin-student-search"),preview=getElement("bulletin-preview");
@@ -2640,7 +2680,25 @@ function renderBulletins() {
     if(pending.length){showMaximaSetup(pending);return;}
     preview.innerHTML=makePaper(activeStudent,activeClass,activeYear,activeSubjects);[printBtn,pdfBtn].forEach(button=>{if(button)button.disabled=false;});
   };
-  if(classSelect&&!personal)classSelect.addEventListener("change",()=>{if(studentSearch)studentSearch.value="";fillStudents();resetPreview("Choisissez maintenant un élève de cette classe.");});
+  const classPdfBtn=getElement("bulletin-class-pdf");
+  if(classSelect&&!personal)classSelect.addEventListener("change",()=>{if(studentSearch)studentSearch.value="";fillStudents();resetPreview("Choisissez maintenant un élève de cette classe.");if(classPdfBtn)classPdfBtn.disabled=!classSelect.value;});
+  classPdfBtn?.addEventListener("click",()=>{
+    const classId=String(classSelect?.value||"");
+    const cls=classes.find(x=>String(x.id)===classId);
+    if(!cls)return;
+    const subjects=subjectsFor(classId);
+    const pending=subjects.filter(item=>item.maxima_verified===false||["max_work_s1","max_exam_s1","max_work_s2","max_exam_s2"].some(key=>!(Number(item[key])>0)));
+    if(!subjects.length){alert("Le programme de cette classe n'est pas configuré.");return;}
+    if(pending.length){alert("Confirmez les maxima de toutes les branches avant de générer les bulletins.");return;}
+    const classStudents=students.filter(st=>String(st.class_id)===classId);
+    if(!classStudents.length){alert("Aucun élève dans cette classe.");return;}
+    const yearValue=String(getElement("bulletin-year")?.value||year).trim();
+    const docs=classStudents.map(st=>makePaper(st,cls,yearValue,subjects)).join("");
+    const w=window.open("","_blank");
+    if(!w){alert("Autorisez les fenêtres contextuelles pour imprimer les bulletins.");return;}
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Bulletins de classe</title><style>'+css+'@media print{.bulletin-paper{break-after:page;page-break-after:always}.bulletin-paper:last-child{break-after:auto;page-break-after:auto}}</style></head><body>'+docs+'<script>window.onload=()=>window.print()<\\/script></body></html>');
+    w.document.close();
+  });
   if(studentSearch&&!personal)studentSearch.addEventListener("input",()=>{fillStudents();resetPreview("Sélectionnez l’élève dans la liste filtrée.");});
   if(studentSelect&&!personal)studentSelect.addEventListener("change",()=>{if(studentSelect.value)build();else resetPreview("Choisissez un élève pour afficher son bulletin.");});
   getElement("bulletin-filter-form")?.addEventListener("submit",event=>event.preventDefault());
@@ -4064,7 +4122,7 @@ function renderPayments() {
   const canManage = canManagePayments();
 
   setContent(`
-    ${pageHeader("Paiements","Suivi des frais et paiements scolaires.")}
+    ${pageHeader("Paiements","Suivi des frais et paiements scolaires.", canManage ? '<button class="btn btn-secondary" type="button" id="payments-bulk-pdf"><i class="fa-solid fa-file-pdf"></i> Tous les reçus PDF</button>' : "")}
     ${canManage ? `
       <div class="card" style="margin-bottom:18px">
         <h3 style="font-family:'Space Grotesk',sans-serif;margin-bottom:14px">Enregistrer un paiement</h3>
@@ -4102,6 +4160,7 @@ function renderPayments() {
     </div>
   `);
 
+  getElement("payments-bulk-pdf")?.addEventListener("click", printAllPaymentReceipts);
   document.querySelectorAll("[data-payment-receipt]").forEach(button => {
     button.addEventListener("click", () => printPaymentReceipt(button.dataset.paymentReceipt));
   });
