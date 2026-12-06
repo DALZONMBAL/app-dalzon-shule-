@@ -1828,13 +1828,17 @@ function exportSchoolData() {
   const studentIds = new Set(students.map(x => String(x.id)));
   const teacherIds = new Set(teachers.map(x => String(x.id)));
   const subjectIds = new Set(subjects.map(x => String(x.id)));
+  const announcementIds = new Set(direct(state.school_announcements).map(x => String(x.id)));
+  const notificationIds = new Set(direct(state.school_notifications).map(x => String(x.id)));
   const related = (rows, keys) => (rows || []).filter(row => {
     if (row.school_id) return String(row.school_id) === schoolId;
     return keys.some(key => row[key] != null && (
       (key.includes("student") && studentIds.has(String(row[key]))) ||
       (key.includes("class") && classIds.has(String(row[key]))) ||
       (key.includes("teacher") && teacherIds.has(String(row[key]))) ||
-      (key.includes("subject") && subjectIds.has(String(row[key])))
+      (key.includes("subject") && subjectIds.has(String(row[key]))) ||
+      (key.includes("announcement") && announcementIds.has(String(row[key]))) ||
+      (key.includes("notification") && notificationIds.has(String(row[key])))
     ));
   });
 
@@ -1852,6 +1856,8 @@ function exportSchoolData() {
     ["Dettes et frais imputés", direct(state.student_fee_charges), ["student_id","fee_type_id","amount","currency","status","due_date","created_at"]],
     ["Dépenses", direct(state.school_expenses), ["category","description","amount","currency","payment_method","expense_date","reference"]],
     ["Documents", related(state.documents,["student_id","class_id"]), ["title","name","document_type","file_url","student_id","class_id","created_at"]],
+    ["Années scolaires", direct(state.school_years), ["name","academic_year","start_date","end_date","is_current"]],
+    ["Comptes et profils de l’établissement", direct(state.profiles), ["full_name","name","email","role","phone","created_at"]],
     ["Calendrier et événements", direct(state.events), ["title","description","event_date","start_at","end_at","location","created_at"]],
     ["Emplois du temps", related(state.school_timetable,["class_id","teacher_id","subject_id"]), ["class_id","teacher_id","subject_id","day","weekday","start_time","end_time","room"]],
     ["Annonces", direct(state.school_announcements), ["title","body","audience","class_id","publish_at","expires_at","is_published","created_at"]],
