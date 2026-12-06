@@ -419,9 +419,9 @@ BEGIN
   entity_key := COALESCE(new_row->>'id', old_row->>'id');
 
   IF TG_OP = 'INSERT' THEN
-    SELECT array_agg(k) INTO changed FROM jsonb_object_keys(new_row) AS k;
+    SELECT array_agg(key_name) INTO changed FROM jsonb_object_keys(new_row) AS keys(key_name);
   ELSIF TG_OP = 'DELETE' THEN
-    SELECT array_agg(k) INTO changed FROM jsonb_object_keys(old_row) AS k;
+    SELECT array_agg(key_name) INTO changed FROM jsonb_object_keys(old_row) AS keys(key_name);
   ELSE
     FOR field_name IN SELECT jsonb_object_keys(new_row)
     LOOP
