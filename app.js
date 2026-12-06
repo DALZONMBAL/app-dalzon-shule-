@@ -1875,17 +1875,22 @@ function exportSchoolData() {
   const logo = school.logo ? '<img src="' + escapeHTML(school.logo) + '" alt="Logo de l’établissement" style="width:82px;height:82px;object-fit:contain;background:#fff;padding:5px;border-radius:8px">' : "";
   const header = '<div style="display:flex;align-items:center;gap:16px;border-bottom:3px solid #173b63;padding-bottom:14px;margin-bottom:18px">' + logo + '<div><h1 style="font-size:20pt;color:#173b63;margin:0 0 5px">' + escapeHTML(school.name) + '</h1><p style="margin:3px 0;color:#475569">' + escapeHTML([school.address,school.city,school.province].filter(Boolean).join(" · ") || "Coordonnées non renseignées") + '</p><p style="margin:3px 0;color:#475569">' + escapeHTML([school.phone,school.email].filter(Boolean).join(" · ")) + '</p><strong style="display:block;margin-top:7px">DOSSIER COMPLET DE L’ÉTABLISSEMENT</strong></div></div>';
   const summary = '<section class="export-section"><h2>Sommaire et état des données</h2><p><b>Année scolaire :</b> ' + escapeHTML(school.academicYear || "—") + '</p><p><b>Date de génération :</b> ' + escapeHTML(new Date().toLocaleString("fr-FR")) + '</p><table><thead><tr><th>Rubrique</th><th>Enregistrements</th></tr></thead><tbody>' + datasets.map(([label,rows]) => '<tr><td>' + escapeHTML(label) + '</td><td>' + rows.length + '</td></tr>').join("") + '</tbody></table></section>';
-  const sections = datasets.map(([label,rows,preferred]) => {
-    const columns = preferred.filter(key => rows.some(row => row[key] !== undefined && row[key] !== null && row[key] !== ""));
-    const keys = columns.length ? columns : (rows[0] ? Object.keys(rows[0]).filter(k => !["id","school_id","created_by","updated_at"].includes(k)).slice(0,8) : []);
+  const sections = datasets.map(([label,rows]) => {
     const heading = '<h2>' + escapeHTML(label) + ' <small>(' + rows.length + ')</small></h2>';
     if (!rows.length) return '<section class="export-section">' + heading + '<p class="empty">Aucune donnée enregistrée dans cette rubrique.</p></section>';
-    const head = '<thead><tr>' + keys.map(k => '<th>' + escapeHTML(k.replace(/_/g," ")) + '</th>').join("") + '</tr></thead>';
-    const body = rows.map(row => '<tr>' + keys.map(k => '<td>' + escapeHTML(exportValue(row[k])) + '</td>').join("") + '</tr>').join("");
-    return '<section class="export-section">' + heading + '<table>' + head + '<tbody>' + body + '</tbody></table></section>';
+    const allKeys = Array.from(new Set(rows.flatMap(row => Object.keys(row))))
+      .filter(key => !/(password|passwd|secret|access_token|refresh_token|api_key)/i.test(key))
+      .sort((a,b) => a.localeCompare(b,"fr"));
+    const records = rows.map((row,index) => {
+      const fields = allKeys.filter(key => row[key] !== undefined && row[key] !== null && row[key] !== "");
+      return '<article class="export-record"><h3>Enregistrement ' + (index + 1) + '</h3><table><tbody>' +
+        fields.map(key => '<tr><th>' + escapeHTML(key.replace(/_/g," ")) + '</th><td>' + escapeHTML(exportValue(row[key])) + '</td></tr>').join("") +
+        '</tbody></table></article>';
+    }).join("");
+    return '<section class="export-section">' + heading + records + '</section>';
   }).join("");
   const footer = '<p class="document-note" style="margin-top:28px">Document conservé par Dalzon Shule</p>';
-  const style = '<style>.export-section{page-break-inside:auto;margin:0 0 22px}.export-section h2{font-size:14pt;color:#173b63;border-bottom:1px solid #cbd5e1;padding:0 0 7px;margin:22px 0 10px}.export-section h2 small{font-size:9pt;color:#64748b}.export-section table{font-size:8pt;table-layout:auto}.export-section th,.export-section td{padding:5px 6px;overflow-wrap:anywhere}.export-section thead{display:table-header-group}.export-section tr{page-break-inside:avoid}.empty{color:#64748b;font-style:italic}</style>';
+  const style = '<style>.export-section{page-break-inside:auto;margin:0 0 22px}.export-section h2{font-size:14pt;color:#173b63;border-bottom:1px solid #cbd5e1;padding:0 0 7px;margin:22px 0 10px}.export-section h2 small{font-size:9pt;color:#64748b}.export-record{page-break-inside:avoid;margin:0 0 12px}.export-record h3{font-size:9pt;color:#334155;margin:8px 0 4px}.export-section table{font-size:8pt;table-layout:fixed;margin:0 0 8px}.export-section th{width:34%;background:#edf2f7}.export-section th,.export-section td{padding:4px 6px;overflow-wrap:anywhere;word-break:break-word}.empty{color:#64748b;font-style:italic}</style>';
   openPrintDocument("Dossier complet — " + school.name, header + summary + sections + footer);
 }
 
