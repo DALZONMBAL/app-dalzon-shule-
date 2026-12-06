@@ -1915,6 +1915,18 @@ function openPrintDocument(title, bodyHTML, format = "A4") {
   document.addEventListener("keydown", onKey);
 }
 
+function getStudentBirthDateLabel(student) {
+  const value = student?.birth_date || student?.date_of_birth || null;
+  return value ? formatDate(value) : "—";
+}
+
+function getStudentSexLabel(student) {
+  const value = String(student?.gender || student?.sex || "").trim().toLowerCase();
+  if (["m", "masculin", "male", "garçon", "garcon"].includes(value)) return "Masculin";
+  if (["f", "féminin", "feminin", "female", "fille"].includes(value)) return "Féminin";
+  return value ? value.charAt(0).toLocaleUpperCase("fr") + value.slice(1) : "—";
+}
+
 function printStudentCard(studentId) {
   const student = getVisibleStudents().find(item => String(item.id) === String(studentId));
   if (!student) return;
@@ -1930,8 +1942,8 @@ function printStudentCard(studentId) {
     '<div class="student-card-layout">' + photo + '<div class="student-card-info"><h2>' + escapeHTML(getStudentLabel(student)) +
     '</h2><p><b>Matricule :</b> ' + escapeHTML(student.matricule || "—") + '</p><p><b>Classe :</b> ' +
     escapeHTML(cls.name || cls.class_name || "—") + '</p><p><b>Année :</b> ' + escapeHTML(school.academicYear || "—") +
-    '</p><p><b>Né(e) le :</b> ' + escapeHTML(student.date_of_birth || "—") + ' · <b>Sexe :</b> ' +
-    escapeHTML(student.sex || "—") + '</p></div></div>' +
+    '</p><p><b>Né(e) le :</b> ' + escapeHTML(getStudentBirthDateLabel(student)) + ' · <b>Sexe :</b> ' +
+    escapeHTML(getStudentSexLabel(student)) + '</p></div></div>' +
     '<div class="card-footer"><span>Document d’identification scolaire</span><span class="card-stamp">Cachet / Signature</span></div>';
   openPrintDocument("Carte d’élève - " + getStudentLabel(student), body, "card");
 }
@@ -1943,7 +1955,7 @@ function printClassRoster(classId) {
   const students = filterBySchool(state.students).filter(item => String(item.class_id) === String(classId));
   const school = getSchoolBranding();
   const logo = school.logo ? '<img src="' + escapeHTML(school.logo) + '" alt="Logo">' : "";
-  const rows = students.map((student,index) => '<tr><td>' + (index+1) + '</td><td>' + escapeHTML(getStudentLabel(student)) + '</td><td>' + escapeHTML(student.matricule || "—") + '</td><td>' + escapeHTML(student.sex || "—") + '</td><td>' + escapeHTML(student.date_of_birth || "—") + '</td><td>' + escapeHTML(student.phone || "") + '</td></tr>').join("");
+  const rows = students.map((student,index) => '<tr><td>' + (index+1) + '</td><td>' + escapeHTML(getStudentLabel(student)) + '</td><td>' + escapeHTML(student.matricule || "—") + '</td><td>' + escapeHTML(getStudentSexLabel(student)) + '</td><td>' + escapeHTML(getStudentBirthDateLabel(student)) + '</td><td>' + escapeHTML(student.phone || "") + '</td></tr>').join("");
   const body = '<div class="brand">' + logo + '<div><h1>' + escapeHTML(school.name) + '</h1><div class="muted">' + escapeHTML(school.address || school.city) + ' · ' + escapeHTML(school.phone) + '</div><strong>LISTE DES ÉLÈVES — ' + escapeHTML(cls.name || cls.class_name || "Classe") + '</strong><div class="muted">Année scolaire : ' + escapeHTML(school.academicYear) + ' · Effectif : ' + students.length + '</div></div></div><table><thead><tr><th>N°</th><th>Nom complet</th><th>Matricule</th><th>Sexe</th><th>Date de naissance</th><th>Téléphone</th></tr></thead><tbody>' + rows + '</tbody></table><div class="signature"><div>Secrétariat</div><div>Direction</div><div>Cachet de l’établissement</div></div>';
   openPrintDocument("Liste de classe - " + (cls.name || cls.class_name || ""), body);
 }
