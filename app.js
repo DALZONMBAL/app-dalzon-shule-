@@ -2681,6 +2681,7 @@ function renderBulletins() {
     preview.innerHTML=makePaper(activeStudent,activeClass,activeYear,activeSubjects);[printBtn,pdfBtn].forEach(button=>{if(button)button.disabled=false;});
   };
   const classPdfBtn=getElement("bulletin-class-pdf");
+  if(personal || isTeacher()) classPdfBtn?.remove();
   if(classSelect&&!personal)classSelect.addEventListener("change",()=>{if(studentSearch)studentSearch.value="";fillStudents();resetPreview("Choisissez maintenant un élève de cette classe.");if(classPdfBtn)classPdfBtn.disabled=!classSelect.value;});
   classPdfBtn?.addEventListener("click",()=>{
     const classId=String(classSelect?.value||"");
