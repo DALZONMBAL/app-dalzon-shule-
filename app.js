@@ -2803,6 +2803,23 @@ function renderCourses() {
     ` : ""}
 
     <div class="card" style="margin-bottom:18px">
+      <h3 style="font-family:'Space Grotesk',sans-serif;margin-bottom:14px">Programme automatique des classes</h3>
+      ${classes.length ? classes.map(cls => {
+        const programItems = state.bulletin_class_subjects
+          .filter(item => String(item.class_id) === String(cls.id))
+          .sort((a,b) => Number(a.display_order || 0) - Number(b.display_order || 0));
+        return `
+          <div style="padding:12px 0;border-bottom:1px solid var(--border)">
+            <strong>${escapeHTML(cls.name || cls.class_name || "Classe")}</strong>
+            <p style="color:var(--muted);font-size:12px;margin:5px 0 8px">${programItems.length} matière(s) chargée(s) automatiquement</p>
+            ${programItems.length
+              ? `<div style="display:flex;gap:7px;flex-wrap:wrap">${programItems.map(item => `<span class="badge">${escapeHTML(item.subject_name)}</span>`).join("")}</div>`
+              : `<span style="color:var(--muted);font-size:12px">Aucun cours synchronisé. Vérifiez les paramètres pédagogiques de cette classe et le catalogue national.</span>`}
+          </div>`;
+      }).join("") : emptyState("fa-solid fa-school","Aucune classe","Créez une classe pour charger son programme.") }
+    </div>
+
+    <div class="card" style="margin-bottom:18px">
       <h3 style="font-family:'Space Grotesk',sans-serif;margin-bottom:14px">Matières attribuées (${visibleAssignments.length})</h3>
       ${visibleAssignments.length ? `
         <div class="table-container"><table>
@@ -3498,6 +3515,9 @@ function renderClasses() {
                 <p style="color:var(--muted);font-size:12px;">
                   ${cls.level ? `Niveau : ${escapeHTML(cls.level)}` : "Classe scolaire"}
                 </p>
+                <p style="color:var(--muted);font-size:12px;margin-top:6px;">
+                  ${state.bulletin_class_subjects.filter(item => String(item.class_id) === String(cls.id)).length} matière(s) du programme synchronisée(s)
+                </p>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:15px;">
                   <button class="btn btn-secondary" type="button" data-print-class-roster="${escapeHTML(cls.id)}"><i class="fa-solid fa-print"></i> Fiche de classe</button>
                 </div>
@@ -3675,8 +3695,22 @@ async function saveClass(form, existingClass = null) {
       : await supabase.from("classes").insert(payload);
 
     if (result.error) throw result.error;
+
+    // Déclenche aussi la synchronisation côté application :
+    // le trigger SQL reste actif, cet appel sécurise l'ajout des matières.
+    let syncWarning = "";
+    const syncResult = await supabase.rpc("dalzon_refresh_school_programs");
+    if (syncResult.error) {
+      console.error("Classe enregistrée, mais synchronisation du programme impossible :", syncResult.error);
+      syncWarning = syncResult.error.message || "Synchronisation des matières impossible.";
+    }
+
     await loadData();
     renderClasses();
+
+    if (syncWarning) {
+      window.alert("La classe est enregistrée, mais les matières n'ont pas pu être synchronisées : " + syncWarning);
+    }
   } catch (error) {
     console.error("Erreur enregistrement classe :", error);
     if (errorBox) {
