@@ -3691,25 +3691,36 @@ async function saveClass(form, existingClass = null) {
 
   try {
     const result = existingClass
-      ? await supabase.from("classes").update(payload).eq("id", existingClass.id)
-      : await supabase.from("classes").insert(payload);
+      ? await supabase.from("classes").update(payload).eq("id", existingClass.id).select("id").single()
+      : await supabase.from("classes").insert(payload).select("id").single();
 
     if (result.error) throw result.error;
 
-    // Déclenche aussi la synchronisation côté application :
-    // le trigger SQL reste actif, cet appel sécurise l'ajout des matières.
+    const savedClassId = result.data?.id || existingClass?.id;
+    if (!savedClassId) {
+      throw new Error("La classe a été enregistrée, mais son identifiant est introuvable pour charger ses cours.");
+    }
+
+    // Synchronisation ciblée : uniquement la classe créée ou modifiée.
+    // Le déclencheur SQL reste également actif et évite les doublons.
     let syncWarning = "";
-    const syncResult = await supabase.rpc("dalzon_refresh_school_programs");
+    const syncResult = await supabase.rpc("dalzon_sync_class_program", {
+      p_class_id: savedClassId
+    });
     if (syncResult.error) {
       console.error("Classe enregistrée, mais synchronisation du programme impossible :", syncResult.error);
       syncWarning = syncResult.error.message || "Synchronisation des matières impossible.";
+    } else if (Number(syncResult.data || 0) === 0) {
+      syncWarning = "Aucun cours correspondant trouvé. Vérifiez le cycle, l'année, la section, l'option et la version du programme.";
     }
 
     await loadData();
     renderClasses();
 
     if (syncWarning) {
-      window.alert("La classe est enregistrée, mais les matières n'ont pas pu être synchronisées : " + syncWarning);
+      window.alert("La classe est enregistrée. Synchronisation : " + syncWarning);
+    } else {
+      window.alert("Classe enregistrée : " + Number(syncResult.data || 0) + " cours associés automatiquement.");
     }
   } catch (error) {
     console.error("Erreur enregistrement classe :", error);
