@@ -14,7 +14,6 @@ CREATE TABLE IF NOT EXISTS public.school_announcements (
  created_by uuid NULL REFERENCES auth.users(id) ON DELETE SET NULL,
  created_at timestamptz NOT NULL DEFAULT now(),
  updated_at timestamptz NOT NULL DEFAULT now(),
- CONSTRAINT school_announcements_class_required CHECK ((audience='class' AND class_id IS NOT NULL) OR (audience<>'class' AND class_id IS NULL)),
  CONSTRAINT school_announcements_dates_valid CHECK (expires_at IS NULL OR expires_at > publish_at)
 );
 CREATE INDEX IF NOT EXISTS idx_school_announcements_school_publish ON public.school_announcements(school_id,is_published,publish_at DESC);
@@ -68,7 +67,9 @@ DROP POLICY IF EXISTS dalzon_announcement_reads_insert ON public.school_announce
 CREATE POLICY dalzon_announcement_reads_insert ON public.school_announcement_reads FOR INSERT TO authenticated
 WITH CHECK(user_id=auth.uid() AND EXISTS(SELECT 1 FROM public.school_announcements a WHERE a.id=announcement_id AND a.school_id::text=public.dalzon_my_school_id() AND a.is_published));
 DROP POLICY IF EXISTS dalzon_announcement_reads_update ON public.school_announcement_reads;
-CREATE POLICY dalzon_announcement_reads_update ON public.school_announcement_reads FOR UPDATE TO authenticated USING(user_id=auth.uid()) WITH CHECK(user_id=auth.uid());
+CREATE POLICY dalzon_announcement_reads_update ON public.school_announcement_reads FOR UPDATE TO authenticated
+USING(user_id=auth.uid())
+WITH CHECK(user_id=auth.uid() AND EXISTS(SELECT 1 FROM public.school_announcements a WHERE a.id=announcement_id AND a.school_id::text=public.dalzon_my_school_id()));
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.school_announcements TO authenticated;
 GRANT SELECT,INSERT,UPDATE ON public.school_announcement_reads TO authenticated;
 CREATE OR REPLACE FUNCTION public.dalzon_set_announcement_updated_at() RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $$
