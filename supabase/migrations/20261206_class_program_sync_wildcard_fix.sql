@@ -32,7 +32,7 @@ BEGIN
     RETURN;
   END IF;
 
-  class_label := COALESCE(class_row.name, class_row.class_name, 'Classe');
+  class_label := COALESCE(class_row.name, 'Classe');
 
   FOR program_row IN
     WITH national AS (
@@ -49,7 +49,7 @@ BEGIN
         COALESCE(o.curriculum_version, p.curriculum_version) AS curriculum_version,
         COALESCE(o.source_title, p.source_title) AS source_title,
         COALESCE(o.source_url, p.source_url) AS source_url,
-        COALESCE(o.maxima_verified, p.maxima_verified, false) AS maxima_verified
+        COALESCE(p.maxima_verified, false) AS maxima_verified
       FROM public.national_program_subjects p
       LEFT JOIN public.school_program_subject_overrides o
         ON o.national_program_subject_id = p.id
@@ -87,7 +87,7 @@ BEGIN
         o.curriculum_version,
         o.source_title,
         o.source_url,
-        COALESCE(o.maxima_verified, false) AS maxima_verified
+        false AS maxima_verified
       FROM public.school_program_subject_overrides o
       WHERE o.school_id = class_row.school_id
         AND o.active = true
