@@ -34,6 +34,8 @@ const state = {
   student_fee_charges: [],
   school_expenses: [],
   school_notifications: [],
+  school_announcements: [],
+  school_announcement_reads: [],
   school_timetable: [],
   student_enrollment_history: [],
   dalzon_audit_logs: []
@@ -326,7 +328,8 @@ function hasPermission(route) {
       "parent",
       "gestion"
     ],
-    "school-settings": ["direction"]
+    "school-settings": ["direction"],
+    announcements: ["admin","direction","secretariat","teacher","student","parent","gestion"]
   };
 
   return (
@@ -426,6 +429,8 @@ async function loadData() {
     "student_fee_charges",
     "school_expenses",
     "school_notifications",
+    "school_announcements",
+    "school_announcement_reads",
     "school_timetable",
     "student_enrollment_history"
   ];
@@ -657,7 +662,8 @@ function navigate(route) {
     payments: "Paiements",
     finance: "Gestion financière",
     profile: "Mon profil",
-    "school-settings": "Mon établissement"
+    "school-settings": "Mon établissement",
+    announcements: "Annonces"
   };
 
   updatePageTitle(
@@ -728,6 +734,9 @@ function navigate(route) {
 
     case "school-settings":
       renderSchoolSettings();
+      break;
+    case "announcements":
+      renderAnnouncements();
       break;
 
     default:
@@ -1802,7 +1811,9 @@ function exportSchoolData() {
       bulletin_class_subjects: filterBySchool(state.bulletin_class_subjects),
       bulletin_school_settings: filterBySchool(state.bulletin_school_settings),
       bulletin_student_assessments: filterBySchool(state.bulletin_student_assessments),
-      national_program_subjects: filterBySchool(state.national_program_subjects)
+      national_program_subjects: filterBySchool(state.national_program_subjects),
+      school_announcements: filterBySchool(state.school_announcements),
+      school_announcement_reads: filterBySchool(state.school_announcement_reads)
     }
   };
   downloadJson("dalzon-shule-donnees-ecole-" + new Date().toISOString().slice(0,10) + ".json", payload);
@@ -4277,6 +4288,97 @@ function renderFinance() {
       await loadData(); renderFinance();
     } catch (error) { if (errorBox) { errorBox.textContent=error.message||"Enregistrement impossible."; errorBox.style.display="block"; } }
   });
+}
+
+
+/* =========================================================
+   ANNONCES — COMMUNICATION DE L'ÉTABLISSEMENT
+   ========================================================= */
+function canManageAnnouncements() {
+  return isAdmin() || isDirection() || isSecretariat();
+}
+function announcementAudienceLabel(value) {
+  return ({all:"Tout l'établissement",students:"Élèves",parents:"Parents",teachers:"Enseignants",staff:"Personnel",class:"Classe ciblée"})[value] || "Tout l'établissement";
+}
+function getVisibleAnnouncements() {
+  const role = getRole();
+  const visibleStudents = getVisibleStudents();
+  const classIds = new Set(visibleStudents.map(s => String(s.class_id || "")));
+  if (isTeacher()) getTeacherAssignments().classIds.forEach(id => classIds.add(String(id)));
+  const now = Date.now();
+  return filterBySchool(state.school_announcements).filter(item => {
+    const manager = canManageAnnouncements();
+    if (!manager && (!item.is_published || (item.publish_at && new Date(item.publish_at).getTime() > now) || (item.expires_at && new Date(item.expires_at).getTime() < now))) return false;
+    const audience = item.audience || "all";
+    if (manager || audience === "all") return true;
+    if (audience === "students" && role === "student") return true;
+    if (audience === "parents" && role === "parent") return true;
+    if (audience === "teachers" && role === "teacher") return true;
+    if (audience === "staff" && ["admin","direction","secretariat","gestion"].includes(role)) return true;
+    return audience === "class" && classIds.has(String(item.class_id || ""));
+  }).sort((a,b) => String(b.publish_at || b.created_at || "").localeCompare(String(a.publish_at || a.created_at || "")));
+}
+function renderAnnouncements() {
+  const canManage = canManageAnnouncements();
+  const items = getVisibleAnnouncements();
+  const userId = String(currentUser?.id || currentProfile?.id || "");
+  const readIds = new Set(filterBySchool(state.school_announcement_reads).filter(x => String(x.user_id) === userId).map(x => String(x.announcement_id)));
+  const classes = filterBySchool(state.classes);
+  const options = classes.map(c => '<option value="' + escapeHTML(c.id) + '">' + escapeHTML(c.name || c.class_name || "Classe") + '</option>').join("");
+  let cards = "";
+  items.forEach(item => {
+    const cls = classes.find(c => String(c.id) === String(item.class_id));
+    const read = readIds.has(String(item.id));
+    cards += '<article class="card" style="grid-column:1/-1;margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><span class="badge">' + escapeHTML(announcementAudienceLabel(item.audience)) + '</span> ' + (!item.is_published ? '<span class="badge badge-warning">Brouillon</span>' : '') + (read ? '<span class="badge badge-success">Lu</span>' : '') + '<h3 style="font-family:Space Grotesk,sans-serif;font-size:18px;margin-top:10px">' + escapeHTML(item.title) + '</h3><p style="font-size:12px;color:var(--muted);margin-top:5px">' + escapeHTML(cls?.name || (item.audience === "class" ? "Classe" : "Établissement")) + ' · ' + formatDate(item.publish_at || item.created_at) + '</p></div>' + (canManage ? '<button class="btn btn-danger" type="button" data-announcement-delete="' + escapeHTML(item.id) + '"><i class="fa-solid fa-trash"></i></button>' : '') + '</div><div style="white-space:pre-wrap;line-height:1.7;color:#dce4ed;margin-top:16px">' + escapeHTML(item.body) + '</div>' + (!canManage && !read ? '<button class="btn btn-primary" style="margin-top:14px" type="button" data-announcement-read="' + escapeHTML(item.id) + '">Marquer comme lu</button>' : '') + '</article>';
+  });
+  let form = "";
+  if (canManage) {
+    form = '<div class="card" id="announcement-editor" style="display:none;margin-bottom:18px"><h3 style="font-family:Space Grotesk,sans-serif;margin-bottom:14px">Nouvelle annonce</h3><form id="announcement-form"><div class="form-grid"><div class="full"><label class="form-label">Titre</label><input class="app-input" name="title" maxlength="180" required></div><div><label class="form-label">Destinataires</label><select class="app-input" id="announcement-audience" name="audience"><option value="all">Tout l’établissement</option><option value="students">Élèves</option><option value="parents">Parents</option><option value="teachers">Enseignants</option><option value="staff">Personnel</option><option value="class">Une classe</option></select></div><div id="announcement-class-wrap" style="display:none"><label class="form-label">Classe</label><select class="app-input" name="class_id" id="announcement-class"><option value="">Choisir</option>' + options + '</select></div><div><label class="form-label">Publication prévue</label><input class="app-input" name="publish_at" type="datetime-local"></div><div><label class="form-label">Expiration (facultatif)</label><input class="app-input" name="expires_at" type="datetime-local"></div><div class="full"><label class="form-label">Message</label><textarea class="app-textarea" name="body" rows="5" maxlength="12000" required></textarea></div><div class="full"><label><input type="checkbox" name="is_published" checked> Publier (décocher pour enregistrer en brouillon)</label></div></div><p id="announcement-error" role="alert" style="display:none;color:#ff91a0;margin-top:12px"></p><div style="display:flex;gap:10px;margin-top:14px"><button class="btn btn-primary" type="submit">Enregistrer</button><button class="btn" type="button" id="announcement-cancel">Annuler</button></div></form></div>';
+  }
+  setContent(pageHeader("Annonces","Informations et communications de votre établissement.",canManage ? '<button class="btn btn-primary" id="announcement-new" type="button"><i class="fa-solid fa-plus"></i> Nouvelle annonce</button>' : '') + form + (cards || emptyState("fa-solid fa-bullhorn","Aucune annonce","Les communications destinées à votre compte apparaîtront ici.")));
+  const editor = getElement("announcement-editor");
+  getElement("announcement-new")?.addEventListener("click", () => { if (editor) editor.style.display = editor.style.display === "none" ? "block" : "none"; });
+  getElement("announcement-cancel")?.addEventListener("click", () => { if (editor) editor.style.display = "none"; });
+  const audience = getElement("announcement-audience");
+  const refreshClass = () => { const needed = audience?.value === "class"; const wrap = getElement("announcement-class-wrap"); const field = getElement("announcement-class"); if (wrap) wrap.style.display = needed ? "block" : "none"; if (field) field.required = Boolean(needed); };
+  audience?.addEventListener("change", refreshClass); refreshClass();
+  getElement("announcement-form")?.addEventListener("submit", async event => { event.preventDefault(); await saveAnnouncement(event.currentTarget); });
+  document.querySelectorAll("[data-announcement-delete]").forEach(button => button.addEventListener("click", () => deleteAnnouncement(button.dataset.announcementDelete)));
+  document.querySelectorAll("[data-announcement-read]").forEach(button => button.addEventListener("click", () => markAnnouncementRead(button.dataset.announcementRead)));
+}
+async function saveAnnouncement(form) {
+  if (!canManageAnnouncements()) return;
+  const data = new FormData(form), schoolId = getCurrentSchoolId();
+  const audience = String(data.get("audience") || "all"), classId = String(data.get("class_id") || "").trim() || null;
+  const title = String(data.get("title") || "").trim(), body = String(data.get("body") || "").trim();
+  const publishValue = String(data.get("publish_at") || ""), expiryValue = String(data.get("expires_at") || "");
+  const publishAt = publishValue ? new Date(publishValue).toISOString() : new Date().toISOString();
+  const expiresAt = expiryValue ? new Date(expiryValue).toISOString() : null;
+  const errorBox = getElement("announcement-error");
+  try {
+    if (!schoolId || !title || !body) throw new Error("L'établissement, le titre et le message sont obligatoires.");
+    if (audience === "class" && !classId) throw new Error("Choisissez la classe destinataire.");
+    if (expiresAt && new Date(expiresAt) <= new Date(publishAt)) throw new Error("L'expiration doit être après la publication.");
+    if (classId && !filterBySchool(state.classes).some(c => String(c.id) === classId)) throw new Error("Cette classe n'appartient pas à votre établissement.");
+    const payload = {school_id:schoolId,title,body,audience,class_id:audience === "class" ? classId : null,publish_at:publishAt,expires_at:expiresAt,is_published:data.get("is_published") === "on",created_by:currentUser?.id || currentProfile?.id || null};
+    const result = await getSupabase().from("school_announcements").insert(payload);
+    if (result.error) throw result.error;
+    await loadData(); renderAnnouncements();
+  } catch (error) { if (errorBox) { errorBox.textContent = error.message || "Enregistrement impossible."; errorBox.style.display = "block"; } }
+}
+async function deleteAnnouncement(id) {
+  if (!canManageAnnouncements() || !window.confirm("Supprimer cette annonce ?")) return;
+  try { const result = await getSupabase().from("school_announcements").delete().eq("id",id); if (result.error) throw result.error; await loadData(); renderAnnouncements(); }
+  catch (error) { window.alert(error.message || "Suppression impossible."); }
+}
+async function markAnnouncementRead(id) {
+  const userId = currentUser?.id || currentProfile?.id;
+  if (!userId || canManageAnnouncements()) return;
+  try {
+    const result = await getSupabase().from("school_announcement_reads").upsert({announcement_id:id,user_id:userId,read_at:new Date().toISOString()},{onConflict:"announcement_id,user_id"});
+    if (result.error) throw result.error;
+    await loadData(); renderAnnouncements();
+  } catch (error) { window.alert(error.message || "Impossible d'enregistrer la lecture."); }
 }
 
 /* =========================================================
