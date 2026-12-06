@@ -34,6 +34,7 @@ const state = {
   student_fee_charges: [],
   school_expenses: [],
   school_notifications: [],
+  school_notification_reads: [],
   school_announcements: [],
   school_announcement_reads: [],
   school_timetable: [],
@@ -329,7 +330,8 @@ function hasPermission(route) {
       "gestion"
     ],
     "school-settings": ["direction"],
-    announcements: ["admin","direction","secretariat","teacher","student","parent","gestion"]
+    announcements: ["admin","direction","secretariat","teacher","student","parent","gestion"],
+    notifications: ["admin","direction","secretariat","teacher","student","parent","gestion"]
   };
 
   return (
@@ -429,6 +431,7 @@ async function loadData() {
     "student_fee_charges",
     "school_expenses",
     "school_notifications",
+    "school_notification_reads",
     "school_announcements",
     "school_announcement_reads",
     "school_timetable",
@@ -663,7 +666,8 @@ function navigate(route) {
     finance: "Gestion financière",
     profile: "Mon profil",
     "school-settings": "Mon établissement",
-    announcements: "Annonces"
+    announcements: "Annonces",
+    notifications: "Notifications"
   };
 
   updatePageTitle(
@@ -737,6 +741,10 @@ function navigate(route) {
       break;
     case "announcements":
       renderAnnouncements();
+      break;
+
+    case "notifications":
+      renderNotifications();
       break;
 
     default:
@@ -4446,6 +4454,84 @@ async function markAnnouncementRead(id) {
     if (result.error) throw result.error;
     await loadData(); renderAnnouncements();
   } catch (error) { window.alert(error.message || "Impossible d'enregistrer la lecture."); }
+}
+
+/* =========================================================
+   NOTIFICATIONS — MESSAGES INTERNES PAR ÉTABLISSEMENT
+   ========================================================= */
+
+function canManageNotifications() {
+  return isAdmin() || isDirection() || isSecretariat();
+}
+
+function getVisibleNotifications() {
+  const role = getRole();
+  const userId = String(currentUser?.id || currentProfile?.id || "");
+  return filterBySchool(state.school_notifications)
+    .filter(item => String(item.recipient_user_id || "") === userId ||
+      (!item.recipient_user_id && (item.target_role === "all" || item.target_role === role)))
+    .sort((a,b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+}
+
+function renderNotifications() {
+  const items = getVisibleNotifications();
+  const reads = new Set(filterBySchool(state.school_notification_reads)
+    .filter(row => String(row.user_id) === String(currentUser?.id || currentProfile?.id || ""))
+    .map(row => String(row.notification_id)));
+  const manager = canManageNotifications();
+  const options = [
+    ["all","Toute l'école"],["direction","Direction"],["secretariat","Secrétariat"],
+    ["teacher","Enseignants"],["student","Élèves"],["parent","Parents"],["gestion","Comptabilité"]
+  ];
+  const cards = items.map(item => {
+    const read = reads.has(String(item.id));
+    const type = ({information:"Information",important:"Important",payment:"Paiement",academic:"Scolarité",reminder:"Rappel"})[item.notification_type] || "Notification";
+    return '<article class="card" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><span class="badge">'+escapeHTML(type)+'</span> '+(read?'<span class="badge badge-success">Lue</span>':'<span class="badge badge-warning">Non lue</span>')+'<h3 style="font-family:Space Grotesk,sans-serif;font-size:17px;margin-top:9px">'+escapeHTML(item.title)+'</h3><p style="color:var(--muted);font-size:12px;margin-top:4px">'+formatDateTime(item.created_at)+'</p></div>'+'</div><div style="white-space:pre-wrap;line-height:1.65;margin-top:13px">'+escapeHTML(item.body)+'</div>'+(item.action_url?'<p style="margin-top:10px"><a href="'+escapeHTML(item.action_url)+'" target="_blank" rel="noopener">Ouvrir le lien associé</a></p>':'')+(!read?'<button class="btn btn-secondary" type="button" data-notification-read="'+escapeHTML(item.id)+'" style="margin-top:13px">Marquer comme lue</button>':'')+'</article>';
+  }).join("");
+  const form = manager ? '<div class="card" style="margin-bottom:18px"><h3 style="font-family:Space Grotesk,sans-serif;margin-bottom:14px">Envoyer une notification</h3><form id="notification-form"><div class="form-grid"><div><label class="form-label">Destinataire</label><select class="app-input" name="target_role">'+options.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join("")+'</select></div><div><label class="form-label">Type</label><select class="app-input" name="notification_type"><option value="information">Information</option><option value="important">Important</option><option value="payment">Paiement</option><option value="academic">Scolarité</option><option value="reminder">Rappel</option></select></div><div class="full"><label class="form-label">Titre</label><input class="app-input" name="title" maxlength="180" required></div><div class="full"><label class="form-label">Message</label><textarea class="app-textarea" name="body" rows="4" maxlength="8000" required></textarea></div><div class="full"><label class="form-label">Lien associé (facultatif)</label><input class="app-input" name="action_url" type="url" placeholder="https://..."></div></div><p id="notification-form-error" role="alert" style="display:none;color:#ff91a0;margin-top:10px"></p><button class="btn btn-primary" type="submit" style="margin-top:14px">Envoyer la notification</button></form></div>' : "";
+  setContent(pageHeader("Notifications","Messages et alertes de votre établissement.")+form+(cards||emptyState("fa-solid fa-bell","Aucune notification","Les notifications destinées à votre compte apparaîtront ici.")));
+  getElement("notification-form")?.addEventListener("submit",async event=>{event.preventDefault();await saveNotification(event.currentTarget);});
+  document.querySelectorAll("[data-notification-read]").forEach(button=>button.addEventListener("click",()=>markNotificationRead(button.dataset.notificationRead)));
+}
+
+async function saveNotification(form) {
+  if (!canManageNotifications()) return;
+  const data = new FormData(form);
+  const schoolId = getCurrentSchoolId();
+  const payload = {
+    school_id: schoolId,
+    target_role: String(data.get("target_role") || "all"),
+    title: String(data.get("title") || "").trim(),
+    body: String(data.get("body") || "").trim(),
+    notification_type: String(data.get("notification_type") || "information"),
+    action_url: String(data.get("action_url") || "").trim() || null,
+    created_by: currentUser?.id || currentProfile?.id || null
+  };
+  const errorBox = getElement("notification-form-error");
+  try {
+    if (!schoolId || !payload.title || !payload.body) throw new Error("Le titre et le message sont obligatoires.");
+    if (payload.action_url && !/^https?:\/\//i.test(payload.action_url)) throw new Error("Le lien doit commencer par https:// ou http://.");
+    const { error } = await getSupabase().from("school_notifications").insert(payload);
+    if (error) throw error;
+    await loadData();
+    renderNotifications();
+  } catch (error) {
+    if (errorBox) { errorBox.textContent = error.message || "Envoi impossible."; errorBox.style.display = "block"; }
+  }
+}
+
+async function markNotificationRead(id) {
+  const userId = currentUser?.id || currentProfile?.id;
+  if (!userId) return;
+  try {
+    const { error } = await getSupabase().from("school_notification_reads")
+      .upsert({notification_id:id,user_id:userId,read_at:new Date().toISOString()},{onConflict:"notification_id,user_id"});
+    if (error) throw error;
+    await loadData();
+    renderNotifications();
+  } catch (error) {
+    window.alert(error.message || "Impossible d'enregistrer la lecture.");
+  }
 }
 
 /* =========================================================
