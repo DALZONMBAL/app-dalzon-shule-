@@ -90,6 +90,15 @@ ALTER TABLE public.school_notifications
   ADD COLUMN IF NOT EXISTS created_by uuid,
   ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
 
+-- Suivi de lecture par utilisateur : une notification de groupe ne partage pas son statut lu.
+CREATE TABLE IF NOT EXISTS public.school_notification_reads (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  notification_id uuid NOT NULL REFERENCES public.school_notifications(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  read_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (notification_id, user_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_dalzon_fee_types_school
   ON public.school_fee_types(school_id, is_active, academic_year);
 CREATE INDEX IF NOT EXISTS idx_dalzon_expenses_school_date
@@ -102,6 +111,7 @@ CREATE INDEX IF NOT EXISTS idx_dalzon_notifications_role
 ALTER TABLE public.school_fee_types ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.school_expenses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.school_notifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.school_notification_reads ENABLE ROW LEVEL SECURITY;
 
 -- Frais : visibles dans l'école ; gestion réservée à direction/comptabilité.
 DROP POLICY IF EXISTS dalzon_fee_types_select ON public.school_fee_types;
@@ -168,6 +178,31 @@ WITH CHECK (
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.school_fee_types TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.school_expenses TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.school_notifications TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.school_notification_reads TO authenticated;
+
+DROP POLICY IF EXISTS dalzon_notification_reads_select ON public.school_notification_reads;
+CREATE POLICY dalzon_notification_reads_select ON public.school_notification_reads
+FOR SELECT TO authenticated
+USING (user_id = auth.uid());
+
+DROP POLICY IF EXISTS dalzon_notification_reads_insert ON public.school_notification_reads;
+CREATE POLICY dalzon_notification_reads_insert ON public.school_notification_reads
+FOR INSERT TO authenticated
+WITH CHECK (
+  user_id = auth.uid()
+  AND EXISTS (
+    SELECT 1 FROM public.school_notifications n
+    WHERE n.id = notification_id
+      AND n.school_id::text = public.dalzon_my_school_id()
+  )
+);
+
+DROP POLICY IF EXISTS dalzon_notification_reads_update ON public.school_notification_reads;
+CREATE POLICY dalzon_notification_reads_update ON public.school_notification_reads
+FOR UPDATE TO authenticated
+USING (user_id = auth.uid())
+WITH CHECK (user_id = auth.uid());
+
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;
