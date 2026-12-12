@@ -1970,13 +1970,35 @@ function openPrintDocument(title, bodyHTML, format = "A4") {
       .brand h1{font-size:9pt;margin:0 0 1mm}
       .brand .muted{font-size:5.5pt;margin:0}
       .brand strong{font-size:7pt;margin-top:1mm}
-      .student-card-layout{display:flex;gap:3mm;align-items:center;border:1px solid #9aabc0;padding:2.5mm;border-radius:1.5mm}
-      .student-card-photo{width:17mm;height:21mm;object-fit:cover;border:1px solid #aab7c7;border-radius:1mm;flex:none}
+      .paper{padding:0!important}
+      .student-card-side{width:85.6mm;height:54mm;padding:3mm;overflow:hidden;position:relative;background:#fff;border:1px solid #183b63;border-radius:1.8mm;page-break-after:always;break-after:page}
+      .student-card-side:last-child{page-break-after:auto;break-after:auto}
+      .student-card-front{background:linear-gradient(135deg,#fff 0%,#f4f8fc 100%)}
+      .student-card-brand{display:flex;align-items:center;gap:2.5mm;border-bottom:1mm solid #183b63;padding-bottom:2mm;margin-bottom:2.5mm;min-height:13mm}
+      .student-card-brand img{width:12mm;height:12mm;object-fit:contain}
+      .student-card-brand h1{font-size:8.5pt;color:#173b63;margin:0 0 .7mm}
+      .student-card-brand p{font-size:5pt;color:#526174;margin:0}
+      .student-card-brand strong{display:block;font-size:7pt;color:#183b63;margin-top:.7mm;letter-spacing:.5px}
+      .student-card-main{display:flex;gap:3mm;align-items:center}
+      .student-card-photo{width:18mm;height:23mm;object-fit:cover;border:1px solid #aab7c7;border-radius:1mm;flex:none}
+      .student-card-photo-placeholder{display:grid;place-items:center;color:#64748b;background:#f1f5f9;font-size:6pt}
       .student-card-info{min-width:0;flex:1}
-      .student-card-info h2{font-size:9pt;margin:0 0 1.5mm;color:#183b63}
-      .student-card-info p{font-size:6.2pt;margin:.8mm 0}
-      .card-footer{display:flex;justify-content:space-between;align-items:end;margin-top:2mm;font-size:5.5pt;color:#475569}
-      .card-stamp{border-top:1px solid #64748b;padding-top:1mm;text-align:center;min-width:25mm}
+      .student-card-info h2{font-size:8.5pt;margin:0 0 1.5mm;color:#183b63}
+      .student-card-info p{font-size:6pt;margin:.8mm 0}
+      .student-card-footer{display:flex;justify-content:space-between;align-items:center;position:absolute;bottom:2.5mm;left:3mm;right:3mm;border-top:1px solid #cbd5e1;padding-top:1.2mm;font-size:5pt;color:#475569}
+      .student-card-back{background:linear-gradient(135deg,#f8fbff 0%,#edf3f9 100%)}
+      .student-card-back-head{display:flex;justify-content:space-between;gap:3mm;border-bottom:1mm solid #183b63;padding-bottom:2mm;font-size:6pt;color:#183b63}
+      .student-card-back-head span{font-size:5pt;letter-spacing:.5px}
+      .student-card-back-content{display:grid;grid-template-columns:1fr 27mm;gap:3mm;padding-top:2.5mm}
+      .student-card-back-content h2{font-size:6.5pt;color:#183b63;margin-bottom:1.5mm}
+      .student-card-back-content p{font-size:5.5pt;margin:1.3mm 0;overflow-wrap:anywhere}
+      .student-card-back-content aside{text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:5pt;color:#334155}
+      .student-card-seal{width:17mm;height:17mm;object-fit:contain;display:block}
+      .student-card-seal-wrap{width:19mm;height:19mm;display:grid;place-items:center}
+      .student-card-back-content aside strong{font-size:5pt;margin-top:1mm}
+      .student-card-back-content aside span{font-size:4.5pt;color:#64748b}
+      .student-card-warning{position:absolute;left:3mm;right:3mm;bottom:8mm;border-top:1px solid #cbd5e1;padding-top:1.2mm;font-size:4.8pt;color:#475569}
+      .student-card-back-foot{position:absolute;left:3mm;right:3mm;bottom:2mm;display:flex;justify-content:space-between;font-size:4.5pt;color:#64748b}
     ` : `
       @page{size:A4 portrait;margin:12mm}
       @media screen{.paper{max-width:100%;min-height:297mm}}
@@ -2061,21 +2083,39 @@ function printStudentCard(studentId) {
   const student = getVisibleStudents().find(item => String(item.id) === String(studentId));
   if (!student) return;
   const school = getSchoolBranding();
-  const cls = state.classes.find(item => String(item.id) === String(student.class_id)) || {};
-  const logo = school.logo ? '<img src="' + escapeHTML(school.logo) + '" alt="Logo">' : "";
+  const cls = filterBySchool(state.classes).find(item => String(item.id) === String(student.class_id)) || {};
+  const guardian = filterBySchool(state.student_guardians).find(item => String(item.student_id) === String(student.id)) || {};
+  const logo = school.logo ? '<img src="' + escapeHTML(school.logo) + '" alt="Logo de l’établissement">' : "";
   const photo = student.photo_url
     ? '<img class="student-card-photo" src="' + escapeHTML(student.photo_url) + '" alt="Photo de l’élève">'
-    : '<div class="student-card-photo" style="display:grid;place-items:center;color:#64748b;background:#f1f5f9">PHOTO</div>';
-  const body = '<div class="brand">' + logo + '<div><h1>' + escapeHTML(school.name) +
-    '</h1><div class="muted">' + escapeHTML(school.address || school.city || "") + ' · ' + escapeHTML(school.phone || "") +
-    '</div><strong>CARTE D’ÉLÈVE</strong></div></div>' +
-    '<div class="student-card-layout">' + photo + '<div class="student-card-info"><h2>' + escapeHTML(getStudentLabel(student)) +
-    '</h2><p><b>Matricule :</b> ' + escapeHTML(student.matricule || "—") + '</p><p><b>Classe :</b> ' +
-    escapeHTML(cls.name || cls.class_name || "—") + '</p><p><b>Année :</b> ' + escapeHTML(school.academicYear || "—") +
-    '</p><p><b>Né(e) le :</b> ' + escapeHTML(getStudentBirthDateLabel(student)) + ' · <b>Sexe :</b> ' +
-    escapeHTML(getStudentSexLabel(student)) + '</p></div></div>' +
-    '<div class="card-footer"><span>Document d’identification scolaire</span><span class="card-stamp">' + (school.studiesSeal ? '<img src="' + escapeHTML(school.studiesSeal) + '" alt="Sceau direction des études" style="width:28px;height:20px;object-fit:contain;display:block;margin:0 auto 2px">' : '') + (school.studiesSealManager ? escapeHTML(school.studiesSealManager) + '<br>' : '') + 'Direction des études</span></div>';
-  openPrintDocument("Carte d’élève - " + getStudentLabel(student), body, "card");
+    : '<div class="student-card-photo student-card-photo-placeholder">PHOTO</div>';
+  const seal = school.studiesSeal
+    ? '<img class="student-card-seal" src="' + escapeHTML(school.studiesSeal) + '" alt="Sceau de la direction des études">'
+    : "";
+  const front = '<section class="student-card-side student-card-front"><div class="student-card-brand">' + logo +
+    '<div><h1>' + escapeHTML(school.name) + '</h1><p>' + escapeHTML([school.address, school.city, school.phone].filter(Boolean).join(" · ")) +
+    '</p><strong>CARTE D’ÉLÈVE</strong></div></div><div class="student-card-main">' + photo +
+    '<div class="student-card-info"><h2>' + escapeHTML(getStudentLabel(student)) + '</h2>' +
+    '<p><b>Matricule :</b> ' + escapeHTML(student.matricule || "—") + '</p>' +
+    '<p><b>Classe :</b> ' + escapeHTML(cls.name || cls.class_name || "—") + '</p>' +
+    '<p><b>Année scolaire :</b> ' + escapeHTML(school.academicYear || "—") + '</p>' +
+    '<p><b>Date de naissance :</b> ' + escapeHTML(getStudentBirthDateLabel(student)) + '</p>' +
+    '<p><b>Sexe :</b> ' + escapeHTML(getStudentSexLabel(student)) + '</p></div></div>' +
+    '<div class="student-card-footer"><span>Carte personnelle — non cessible</span><span>' +
+    escapeHTML(school.schoolCode || "Établissement scolaire") + '</span></div></section>';
+  const back = '<section class="student-card-side student-card-back"><div class="student-card-back-head">' +
+    '<strong>' + escapeHTML(school.name) + '</strong><span>INFORMATIONS AU VERSO</span></div>' +
+    '<div class="student-card-back-content"><div><h2>RENSEIGNEMENTS</h2>' +
+    '<p><b>Adresse :</b> ' + escapeHTML(school.address || school.city || "—") + '</p>' +
+    '<p><b>Téléphone de l’école :</b> ' + escapeHTML(school.phone || "—") + '</p>' +
+    '<p><b>Contact responsable :</b> ' + escapeHTML(guardian.phone || guardian.telephone || student.guardian_phone || "—") + '</p>' +
+    '<p><b>Personne à contacter :</b> ' + escapeHTML(guardian.name || guardian.full_name || student.guardian_name || "—") + '</p></div>' +
+    '<aside><div class="student-card-seal-wrap">' + seal + '</div>' +
+    '<strong>' + escapeHTML(school.studiesSealManager || "Direction des études") + '</strong>' +
+    '<span>Signature et cachet</span></aside></div>' +
+    '<div class="student-card-warning">Cette carte demeure la propriété de l’établissement. En cas de perte, veuillez la remettre ou la signaler au secrétariat.</div>' +
+    '<div class="student-card-back-foot"><span>Matricule : ' + escapeHTML(student.matricule || "—") + '</span><span>Valable pour l’année scolaire ' + escapeHTML(school.academicYear || "—") + '</span></div></section>';
+  openPrintDocument("Carte d’élève recto-verso — " + getStudentLabel(student), front + back, "card");
 }
 
 
@@ -2123,7 +2163,7 @@ function printAllPaymentReceipts() {
     const cls = state.classes.find(x => String(x.id) === String(student.class_id)) || {};
     const school = getSchoolBranding(payment.school_id || student.school_id || null);
     const logo = school.logo ? '<img src="' + escapeHTML(school.logo) + '" alt="Logo ' + escapeHTML(school.name) + '">' : "";
-    return '<section style="page-break-after:always;break-after:page"><div class="brand">' + logo + '<div><h1 style="color:' + escapeHTML(school.primaryColor) + '">' + escapeHTML(school.name) + '</h1><div class="muted">' + escapeHTML(school.address) + ' · ' + escapeHTML(school.phone) + ' · ' + escapeHTML(school.email) + '</div><strong>REÇU DE PAIEMENT DES FRAIS SCOLAIRES</strong></div></div><div class="grid"><div class="field"><b>N° reçu :</b> ' + escapeHTML(payment.receipt_number || payment.id || "—") + '</div><div class="field"><b>Date :</b> ' + escapeHTML(formatDate(payment.paid_at || payment.created_at || payment.date)) + '</div><div class="field"><b>Élève :</b> ' + escapeHTML(getStudentLabel(student)) + '</div><div class="field"><b>Matricule :</b> ' + escapeHTML(student.matricule || "—") + '</div><div class="field"><b>Classe :</b> ' + escapeHTML(cls.name || cls.class_name || "—") + '</div><div class="field"><b>Année scolaire :</b> ' + escapeHTML(school.academicYear) + '</div></div><table><thead><tr><th>Motif / Frais</th><th>Mode de paiement</th><th>Montant</th><th>Statut</th></tr></thead><tbody><tr><td>' + escapeHTML(payment.fee_label || "Frais scolaires") + '</td><td>' + escapeHTML(payment.payment_method || "—") + '</td><td><b>' + escapeHTML(payment.amount) + ' ' + escapeHTML(payment.currency || "USD") + '</b></td><td>' + escapeHTML(payment.status || "paid") + '</td></tr></tbody></table><div class="signature"><div>Parent / Élève</div><div>' + (school.financeSeal ? '<img src="' + escapeHTML(school.financeSeal) + '" alt="Sceau comptabilité" style="width:52px;height:42px;object-fit:contain;display:block;margin:0 auto 4px">' : '') + (school.financeSealManager ? escapeHTML(school.financeSealManager) + '<br>' : '') + 'Responsable financier</div></div></section>';
+    return '<section style="page-break-after:always;break-after:page"><div class="brand">' + logo + '<div><h1 style="color:' + escapeHTML(school.primaryColor) + '">' + escapeHTML(school.name) + '</h1><div class="muted">' + escapeHTML(school.address) + ' · ' + escapeHTML(school.phone) + ' · ' + escapeHTML(school.email) + '</div><strong>REÇU DE PAIEMENT DES FRAIS SCOLAIRES</strong></div></div><div class="grid"><div class="field"><b>N° reçu :</b> ' + escapeHTML(payment.receipt_number || payment.id || "—") + '</div><div class="field"><b>Date :</b> ' + escapeHTML(formatDate(payment.paid_at || payment.created_at || payment.date)) + '</div><div class="field"><b>Élève :</b> ' + escapeHTML(getStudentLabel(student)) + '</div><div class="field"><b>Matricule :</b> ' + escapeHTML(student.matricule || "—") + '</div><div class="field"><b>Classe :</b> ' + escapeHTML(cls.name || cls.class_name || "—") + '</div><div class="field"><b>Année scolaire :</b> ' + escapeHTML(school.academicYear) + '</div></div><table><thead><tr><th>Motif / Frais</th><th>Mode de paiement</th><th>Montant</th><th>Statut</th></tr></thead><tbody><tr><td>' + escapeHTML(payment.fee_label || "Frais scolaires") + '</td><td>' + escapeHTML(payment.payment_method || "—") + '</td><td><b>' + escapeHTML(payment.amount) + ' ' + escapeHTML(payment.currency || "USD") + '</b></td><td>' + escapeHTML(payment.status || "paid") + '</td></tr></tbody></table><div class="signature"><div>Parent / Élève</div><div>' + (school.financeSeal ? '<img src="' + escapeHTML(school.financeSeal) + '" alt="Sceau comptabilité" style="width:68px;height:58px;object-fit:contain;display:block;margin:0 auto 5px">' : '') + (school.financeSealManager ? escapeHTML(school.financeSealManager) + '<br>' : '') + 'Responsable financier</div></div></section>';
   }).join("");
   openPrintDocument("Reçus de paiement — " + payments.length + " reçus", pages);
 }
@@ -2572,7 +2612,7 @@ function renderBulletins() {
   const bulletinMeta={province_educationnelle:settings.province_educationnelle||school.province_educationnelle||"",city:settings.city||school.city||"",commune:settings.commune||school.commune||"",school_code:settings.school_code||school.school_code||"",seal_url:school.official_seal_url||settings.seal_url||school.seal_url||"",ministry_emblem_url:settings.ministry_emblem_url||""};
   const year=getCurrentAcademicYear();
   const classOptions=classes.map(c=>'<option value="'+escapeHTML(c.id)+'">'+escapeHTML(c.name||c.class_name||"Classe")+'</option>').join("");
-  const css='@page{size:A4 landscape;margin:6mm}*{box-sizing:border-box}.bulletin-paper{background:#fff;color:#172033;border:1px solid #23364d;padding:7px;font-family:Arial,Helvetica,sans-serif;font-size:8px;line-height:1.2;width:100%;max-width:1120px;min-height:680px;margin:18px auto;box-shadow:0 8px 30px rgba(0,0,0,.12)}.bulletin-head{display:grid;grid-template-columns:16% 1fr 16%;min-height:62px;border:1px solid #23364d;align-items:center;text-align:center;padding:5px 8px;gap:10px}.bulletin-flag{width:112px;height:72px;max-width:100%;margin:auto;display:block;object-fit:contain}.bulletin-seal{width:58px;height:58px;max-width:100%;margin:auto;display:block;object-fit:contain}.bulletin-ministry{font-size:12px;font-weight:700;line-height:1.35;letter-spacing:.25px}.bulletin-ministry strong{font-size:15px;display:block;margin-bottom:3px}.bulletin-id,.bulletin-province{border:1px solid #23364d;padding:5px 8px;min-height:22px}.bulletin-id{display:grid;grid-template-columns:70px 1fr}.bulletin-ident{display:grid;grid-template-columns:1fr 1.08fr;border:1px solid #23364d}.bulletin-ident>div{padding:4px 8px;border-right:1px solid #b8c4d2}.bulletin-ident p{margin:4px 0;min-height:11px}.bulletin-title{border:1px solid #23364d;background:#f2f5f8;text-align:center;padding:7px 9px;font-size:11px;font-weight:700;display:flex;justify-content:space-between;gap:8px;color:#142b45}.bulletin-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7.4px;color:#172033;margin-top:5px}.bulletin-table th,.bulletin-table td{border:1px solid #64748b;text-align:center;vertical-align:middle;padding:2px 2px;height:15px;overflow:hidden}.bulletin-table th:first-child,.bulletin-table td:first-child{text-align:left}.bulletin-table .branch-name{width:18%;white-space:normal;font-weight:600}.bulletin-table .domain{background:#e8eef5;text-align:left;font-weight:700;height:17px;padding-left:6px}.bulletin-table .subdomain{background:#f4f6f8;text-align:left;font-weight:700;height:15px;padding-left:10px}.bulletin-table th:nth-child(13),.bulletin-table td:nth-child(13){border-left:2px solid #23364d}.bulletin-table .max,.bulletin-table .subtotal{font-weight:700}.bulletin-table .subtotal{background:#edf1f5}.bulletin-table .summary th{text-align:left;font-weight:700}.bulletin-table .summary td{height:18px}.bulletin-foot{border:1px solid #23364d;padding:6px 9px;min-height:72px;font-size:7.6px;margin-top:5px}.bulletin-foot p{margin:3px 0}.bulletin-sign{display:flex;justify-content:space-between;gap:18px;margin-top:10px;font-weight:700}.bulletin-actions,.bulletin-config-grid{display:flex;gap:10px;flex-wrap:wrap}.bulletin-config-grid>div{flex:1 1 180px}.bulletin-actions{margin:12px 0}@media screen and (max-width:760px){.bulletin-paper{overflow-x:auto;min-width:760px}.bulletin-head{grid-template-columns:90px 1fr 90px}.bulletin-flag{width:76px;height:50px}.bulletin-ministry{font-size:10px}.bulletin-ministry strong{font-size:12px}}@media print{html,body{background:#fff!important;margin:0!important;padding:0!important}.bulletin-paper{width:285mm;max-width:none;min-height:198mm;margin:0;padding:5mm;box-shadow:none;border:1px solid #23364d;break-inside:avoid;page-break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}.bulletin-table{font-size:7.2px}.bulletin-table th,.bulletin-table td{height:13px;padding:1.5px 2px}.bulletin-foot{min-height:0}.no-print{display:none!important}}';
+  const css='@page{size:A4 landscape;margin:6mm}*{box-sizing:border-box}.bulletin-paper{background:#fff;color:#172033;border:1px solid #23364d;padding:7px;font-family:Arial,Helvetica,sans-serif;font-size:8px;line-height:1.2;width:100%;max-width:1120px;min-height:680px;margin:18px auto;box-shadow:0 8px 30px rgba(0,0,0,.12)}.bulletin-head{display:grid;grid-template-columns:18% 1fr 18%;min-height:84px;border:1px solid #23364d;align-items:center;text-align:center;padding:5px 8px;gap:10px}.bulletin-flag{width:112px;height:72px;max-width:100%;margin:auto;display:block;object-fit:contain}.bulletin-seal{width:76px;height:76px;max-width:100%;margin:auto;display:block;object-fit:contain}.bulletin-ministry{font-size:12px;font-weight:700;line-height:1.35;letter-spacing:.25px}.bulletin-ministry strong{font-size:15px;display:block;margin-bottom:3px}.bulletin-id,.bulletin-province{border:1px solid #23364d;padding:5px 8px;min-height:22px}.bulletin-id{display:grid;grid-template-columns:70px 1fr}.bulletin-ident{display:grid;grid-template-columns:1fr 1.08fr;border:1px solid #23364d}.bulletin-ident>div{padding:4px 8px;border-right:1px solid #b8c4d2}.bulletin-ident p{margin:4px 0;min-height:11px}.bulletin-title{border:1px solid #23364d;background:#f2f5f8;text-align:center;padding:7px 9px;font-size:11px;font-weight:700;display:flex;justify-content:space-between;gap:8px;color:#142b45}.bulletin-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7.4px;color:#172033;margin-top:5px}.bulletin-table th,.bulletin-table td{border:1px solid #64748b;text-align:center;vertical-align:middle;padding:2px 2px;height:15px;overflow:hidden}.bulletin-table th:first-child,.bulletin-table td:first-child{text-align:left}.bulletin-table .branch-name{width:18%;white-space:normal;font-weight:600}.bulletin-table .domain{background:#e8eef5;text-align:left;font-weight:700;height:17px;padding-left:6px}.bulletin-table .subdomain{background:#f4f6f8;text-align:left;font-weight:700;height:15px;padding-left:10px}.bulletin-table th:nth-child(13),.bulletin-table td:nth-child(13){border-left:2px solid #23364d}.bulletin-table .max,.bulletin-table .subtotal{font-weight:700}.bulletin-table .subtotal{background:#edf1f5}.bulletin-table .summary th{text-align:left;font-weight:700}.bulletin-table .summary td{height:18px}.bulletin-foot{border:1px solid #23364d;padding:6px 9px;min-height:72px;font-size:7.6px;margin-top:5px}.bulletin-foot p{margin:3px 0}.bulletin-sign{display:flex;justify-content:space-between;gap:18px;margin-top:10px;font-weight:700}.bulletin-actions,.bulletin-config-grid{display:flex;gap:10px;flex-wrap:wrap}.bulletin-config-grid>div{flex:1 1 180px}.bulletin-actions{margin:12px 0}@media screen and (max-width:760px){.bulletin-paper{overflow-x:auto;min-width:760px}.bulletin-head{grid-template-columns:90px 1fr 90px}.bulletin-flag{width:76px;height:50px}.bulletin-ministry{font-size:10px}.bulletin-ministry strong{font-size:12px}}@media print{html,body{background:#fff!important;margin:0!important;padding:0!important}.bulletin-paper{width:285mm;max-width:none;min-height:198mm;margin:0;padding:5mm;box-shadow:none;border:1px solid #23364d;break-inside:avoid;page-break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}.bulletin-table{font-size:7.2px}.bulletin-table th,.bulletin-table td{height:13px;padding:1.5px 2px}.bulletin-foot{min-height:0}.no-print{display:none!important}}';
   const flag='<svg class="bulletin-flag" viewBox="0 0 160 105" role="img" aria-label="Drapeau de la RDC"><rect width="160" height="105" fill="#007fff"/><path d="M-10 96L145 -5L170 14L15 115Z" fill="#f7d618"/><path d="M-5 102L151 0L164 13L8 115Z" fill="#ce1021"/><path d="M25 7L30 19L43 19L33 27L37 40L25 32L13 40L17 27L7 19L20 19Z" fill="#f7d618"/></svg>';
   const officialSealUrl=school.official_seal_url||school.seal_url||"";
   const seal=officialSealUrl?'<img class="bulletin-seal" src="'+escapeHTML(officialSealUrl)+'" alt="Sceau officiel de l’établissement">':'<div class="bulletin-seal" aria-hidden="true"></div>';
@@ -5088,7 +5128,7 @@ function renderSchoolSettings() {
     ['studies_seal_url','Sceau de la direction des études','studies_seal_manager','Directeur des études'],
     ['finance_seal_url','Sceau comptabilité / finance','finance_seal_manager','Responsable financier']
   ];
-  const sealCards=fields.map(([key,label,manager,title])=>'<div class="card" style="padding:14px"><h3>'+label+'</h3>'+(school[key]?'<img src="'+escapeHTML(school[key])+'" alt="'+label+'" style="width:64px;height:64px;object-fit:contain;background:#fff;border-radius:8px;padding:4px">':'<p style="color:var(--muted);font-size:12px">Aucun sceau enregistré</p>')+'<label class="form-label">Image du sceau</label><input class="app-input" type="file" id="'+key+'-file" accept="image/png,image/jpeg,image/webp"><label class="form-label" style="margin-top:8px">'+title+'</label><input class="app-input" name="'+manager+'" value="'+escapeHTML(school[manager]||'')+'" placeholder="Nom complet"></div>').join('');
+  const sealCards=fields.map(([key,label,manager,title])=>'<div class="card" style="padding:14px"><h3>'+label+'</h3>'+(school[key]?'<img src="'+escapeHTML(school[key])+'" alt="'+label+'" style="width:104px;height:104px;object-fit:contain;background:#fff;border:1px solid #dbe3ec;border-radius:12px;padding:8px">':'<p style="color:var(--muted);font-size:12px">Aucun sceau enregistré</p>')+'<label class="form-label">Image du sceau</label><input class="app-input" type="file" id="'+key+'-file" accept="image/png,image/jpeg,image/webp"><label class="form-label" style="margin-top:8px">'+title+'</label><input class="app-input" name="'+manager+'" value="'+escapeHTML(school[manager]||'')+'" placeholder="Nom complet"></div>').join('');
   setContent(pageHeader('Mon établissement','Informations de l’école, sceaux et responsables.')+'<div class="card"><form id="school-settings-form"><div class="form-grid">'+
     '<div><label class="form-label">Nom officiel</label><input class="app-input" name="name" required value="'+escapeHTML(school.name||'')+'"></div>'+
     '<div><label class="form-label">Nom court</label><input class="app-input" name="short_name" value="'+escapeHTML(school.short_name||'')+'"></div>'+
