@@ -1964,7 +1964,7 @@ function openPrintDocument(title, bodyHTML, format = "A4") {
     ${isCard ? `
       @page{size:85.6mm 54mm;margin:0}
       html,body{width:85.6mm;height:54mm;background:#fff;padding:0}
-      .paper{width:85.6mm;height:54mm;min-height:54mm;margin:0;padding:3.2mm;box-shadow:none;border:0;overflow:hidden;border-radius:2mm;font-size:7pt;line-height:1.2}
+      .paper{width:85.6mm;height:auto;min-height:0;margin:0;padding:0;box-shadow:none;border:0;overflow:visible;border-radius:0;font-size:7pt;line-height:1.2}
       .brand{gap:2.5mm;padding-bottom:2mm;margin-bottom:2.5mm;border-bottom:1.2mm solid #183b63}
       .brand img{width:12mm;height:12mm}
       .brand h1{font-size:9pt;margin:0 0 1mm}
